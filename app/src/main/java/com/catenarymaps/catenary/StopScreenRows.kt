@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -371,10 +373,9 @@ fun StationScreenTrainRow(
                 Text(
                     text = headsignText,
                     style = MaterialTheme.typography.bodyMedium,
-                    // Modifier.fillMaxWidth() allows wrapping; removing
-                    // weight/width constraints
-                    // helps it behave like a natural paragraph.
-                    modifier = Modifier.padding(bottom = 2.dp)
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
                 )
             }
             FlowRow(
@@ -1261,10 +1262,9 @@ fun StationScreenTrainRowCompact(
             Text(
                 text = headsignText,
                 style = MaterialTheme.typography.bodyMedium,
-                // Modifier.fillMaxWidth() allows wrapping; removing weight/width
-                // constraints
-                // helps it behave like a natural paragraph.
-                modifier = Modifier.padding(bottom = 2.dp)
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
             )
 
             // Agency Name / Long Name
@@ -1885,6 +1885,8 @@ fun StopScreenRowV2(
                         if (isLongName && routeName != null) {
                             Text(
                                 text = routeName,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 color =
                                     parseColor(
                                         routeInfo
@@ -1902,6 +1904,7 @@ fun StopScreenRowV2(
                                 modifier =
                                     Modifier
                                         .padding(end = 4.dp)
+                                        .widthIn(max = 96.dp)
                                         .clip(
                                             getRouteShape(
                                                 event.chateau,
@@ -1924,32 +1927,27 @@ fun StopScreenRowV2(
                                         )
                             )
                         }
-                        Text(
-                            text = event.headsign ?: "",
-                            style =
-                                MaterialTheme.typography.bodyMedium
-                                    .copy(
-                                        fontWeight =
-                                            FontWeight
-                                                .Bold
-                                    ),
-                            maxLines = 1,
-                            overflow =
-                                androidx.compose.ui.text.style
-                                    .TextOverflow.Ellipsis
-                        )
-                        if (!event.trip_short_name.isNullOrBlank()) {
-                            Text(
-                                text = " ${event.trip_short_name}",
-                                style =
-                                    MaterialTheme.typography
-                                        .labelSmall,
-                                modifier =
-                                    Modifier.padding(
-                                        start = 2.dp
-                                    )
-                            )
+                        // Measure the headsign and trip name together, so neither
+                        // can be squeezed into a separate one-character-wide column.
+                        val tripNameStyle = MaterialTheme.typography.labelSmall.toSpanStyle()
+                        val departureLabel = buildAnnotatedString {
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                append(event.headsign.orEmpty())
+                            }
+                            if (!event.trip_short_name.isNullOrBlank()) {
+                                if (length > 0) append(" ")
+                                withStyle(tripNameStyle) {
+                                    append(event.trip_short_name)
+                                }
+                            }
                         }
+                        Text(
+                            text = departureLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     if (event.last_stop == true) {
                         Text(
