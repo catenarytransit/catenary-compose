@@ -2515,6 +2515,25 @@ class MainActivity : ComponentActivity() {
                                     return@MaplibreMap ClickResult.Consume
                                 }
 
+                                // Emergency labels are selectable, but never steal a directions endpoint.
+                                if (vehicleFeatures.isEmpty() && stopFeatures.isEmpty() && osmStationFeatures.isEmpty()) {
+                                    val hazard = hazardLabelLayers.firstNotNullOfOrNull { layer ->
+                                        projection.queryRenderedFeatures(clickRect, listOf(layer))
+                                            .firstNotNullOfOrNull { feature ->
+                                                feature.properties?.let { hazardDetails(layer, it) }
+                                            }
+                                    }
+                                    if (hazard != null) {
+                                        catenaryStack = ArrayDeque(catenaryStack).apply { addLast(hazard) }
+                                        scope.launch {
+                                            if (draggableState.currentValue == SheetSnapPoint.Collapsed) {
+                                                draggableState.animateTo(normalSheetTarget)
+                                            }
+                                        }
+                                        return@MaplibreMap ClickResult.Consume
+                                    }
+                                }
+
                                 // A clicked POI icon or label takes precedence over
                                 // route lines underneath, but not transit features.
                                 if (vehicleFeatures.isEmpty() &&
@@ -3337,6 +3356,7 @@ class MainActivity : ComponentActivity() {
 
                             // Wildfire map overlay layers
                             WildfireMapLayers(darkMode = isDark)
+                            FloodAlertLayers(darkMode = isDark)
 
                             // --- Detour Line ---
                             LineLayer(
@@ -4069,6 +4089,8 @@ class MainActivity : ComponentActivity() {
                                         // Render the current stack
                                         // screen
                                         when (currentScreen) {
+                                            is CatenaryStackEnum.HazardStack -> HazardDetailsScreen(currentScreen, onBack, onHome)
+
                                             is CatenaryStackEnum.ActiveJourneyDetailsStack -> {
                                                 activeJourneyPlanner.selectedJourney?.let { journey ->
                                                     if (isLandscape) {
