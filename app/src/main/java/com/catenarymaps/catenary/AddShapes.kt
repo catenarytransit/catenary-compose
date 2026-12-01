@@ -37,12 +37,14 @@ val SHAPES_SOURCES =
         "intercityrailshapes" to "https://birch1.catenarymaps.org/shapes_intercity_rail",
         "localcityrailshapes" to "https://birch2.catenarymaps.org/shapes_local_rail",
         "othershapes" to "https://birch3.catenarymaps.org/shapes_ferry",
-        "busshapes" to "https://birch4.catenarymaps.org/shapes_bus"
+        "busshapes" to "https://birch4.catenarymaps.org/shapes_bus",
+        "coachshapes" to "https://birch4.catenarymaps.org/shapes_coach"
     )
 
 @Composable
 fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
     val busShapesSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("busshapes"))
+    val coachShapesSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("coachshapes"))
     val otherShapesSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("othershapes"))
     val intercityRailSource =
         rememberVectorSource(uri = SHAPES_SOURCES.getValue("intercityrailshapes"))
@@ -59,6 +61,39 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
 
     var colorBusLineText: org.maplibre.compose.expressions.ast.Expression<ColorValue> =
         const("#").plus(get("text_color").cast()).convertToColor()
+
+    // COACH shapes go before bus so they draw underneath it. More prominent than bus when
+    // zoomed out; same width and opacity as bus from zoom 14.
+    val coach = layerSettings.coach
+
+    LineLayer(
+        id = LayersPerCategory.Coach.Shapes,
+        source = coachShapesSource,
+        sourceLayer = "data",
+        color = colorBusLine,
+        width =
+            interpolate(
+                type = linear(),
+                input = zoom(),
+                5 to const(0.6.dp),
+                8 to const(0.9.dp),
+                11 to const(1.0.dp),
+                14 to const(1.4.dp),
+                16 to const(2.0.dp)
+            ),
+        opacity =
+            interpolate(
+                type = linear(),
+                input = zoom(),
+                5 to const(0.3f),
+                8 to const(0.5f),
+                11 to const(0.5f),
+                14 to if (railInFrame) const(0.2f) else const(0.30f),
+                16 to if (railInFrame) const(0.3f) else const(0.30f),
+            ),
+        minZoom = 5f,
+        visible = coach.shapes
+    )
 
     LineLayer(
         id = LayersPerCategory.Bus.Shapes,
@@ -129,6 +164,32 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
         visible = bus.labelshapes
     )
 
+    // COACH (own source and own settings; off by default)
+    SymbolLayer(
+        id = LayersPerCategory.Coach.LabelShapes,
+        source = coachShapesSource,
+        sourceLayer = "data",
+        placement = const(SymbolPlacement.Line),
+        textField = coalesce(get("route_label").cast(), const("")),
+        textFont = const(listOf("Arimo-Regular")),
+        textSize =
+            interpolate(
+                type = linear(),
+                input = zoom(),
+                7 to const(0.375f).em, // 6px
+                11 to const(0.5f).em, // 8px
+                13 to const(0.625f).em // 10px
+            ),
+        textIgnorePlacement = const(false),
+        textAllowOverlap = const(false),
+        textColor = colorBusLineText,
+        textHaloColor = colorBusLine,
+        textHaloWidth = const(2.dp),
+        textHaloBlur = const(0.dp),
+        minZoom = 7f,
+        visible = coach.labelshapes
+    )
+
     // Pull per-category settings
     val otherSettings = layerSettings.other as LayerCategorySettings
     val intercitySettings = layerSettings.intercityrail as LayerCategorySettings
@@ -147,7 +208,7 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
     val cast_chateau: Expression<StringValue> = get("chateau").cast()
     val get_stop_to_stop_generated: Expression<BooleanValue> = get("stop_to_stop_generated").cast()
 
-    // shapes (routes_type 6/7, excluding schweiz stop_to_stop_generated)
+    // shapes (every non-ferry type, excluding schweiz stop_to_stop_generated)
     LineLayer(
         id = LayersPerCategory.Other.Shapes,
         source = otherShapesSource,
@@ -174,7 +235,7 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
         minZoom = 1f,
         visible = otherSettings.shapes,
         // filter: ! (chateau=='schweiz' && stop_to_stop_generated==true)  && (route_type==6 ||
-        // route_type==7)
+        // route_type!=4)
         filter =
             all(
                 all(
@@ -182,14 +243,10 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
                     get_stop_to_stop_generated.eq(const(true))
                 )
                     .not(),
-                any(
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(6)),
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(7))
-                )
+                get("route_type")
+                    .cast<NumberValue<EquatableValue>>()
+                    .eq(const(4))
+                    .not()
             )
     )
 
@@ -217,20 +274,9 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
         textHaloBlur = const(1.dp),
         minZoom = 7f,
         visible = otherSettings.labelshapes,
-        // filter: (route_type in 4,6,7) && !(schweiz && stop_to_stop_generated)
+        // filter: !(schweiz && stop_to_stop_generated)
         filter =
             all(
-                any(
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(4)),
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(6)),
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(7))
-                ),
                 all(
                     get("chateau").cast<StringValue>().eq(const("schweiz")),
                     (get("stop_to_stop_generated")
@@ -351,7 +397,7 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
     )
 
     /* =========================
-    METRO (localcityrailshapes, route_type 1 or 12)
+    METRO (localcityrailshapes, route_type 1, 7 or 12)
     ========================= */
 
     // shapes
@@ -381,6 +427,9 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
                     get("route_type")
                         .cast<NumberValue<EquatableValue>>()
                         .eq(const(1)),
+                    get("route_type")
+                        .cast<NumberValue<EquatableValue>>()
+                        .eq(const(7)),
                     get("route_type")
                         .cast<NumberValue<EquatableValue>>()
                         .eq(const(12))
@@ -425,6 +474,9 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
                     get("route_type")
                         .cast<NumberValue<EquatableValue>>()
                         .eq(const(1)),
+                    get("route_type")
+                        .cast<NumberValue<EquatableValue>>()
+                        .eq(const(7)),
                     get("route_type")
                         .cast<NumberValue<EquatableValue>>()
                         .eq(const(12))

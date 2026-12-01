@@ -37,6 +37,7 @@ data class EachCategoryPayloadV2(
 data class PositionDataCategoryV2(
     val metro: EachCategoryPayloadV2? = null,
     val bus: EachCategoryPayloadV2? = null,
+    val coach: EachCategoryPayloadV2? = null,
     val rail: EachCategoryPayloadV2? = null,
     val other: EachCategoryPayloadV2? = null
 )
@@ -142,6 +143,10 @@ fun sendMapUpdate(
 
         if (settings.bus.visiblerealtimedots && zoom >= busThreshold) {
             categoriesToRequest.add("bus")
+        }
+        // Coaches are sparse intercity vehicles; they share metro's tile level (8).
+        if (settings.coach.visiblerealtimedots && zoom >= 6) {
+            categoriesToRequest.add("coach")
         }
         if (settings.intercityrail.visiblerealtimedots && zoom >= 3) {
             categoriesToRequest.add("rail")

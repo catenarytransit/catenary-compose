@@ -45,6 +45,7 @@ internal fun AllLayerSettings.forJourneyDetailsMap(): AllLayerSettings {
     )
     return copy(
         bus = bus.stopsOnly(),
+        coach = coach.stopsOnly(),
         localrail = localrail.stopsOnly(),
         intercityrail = intercityrail.stopsOnly(),
         other = other.stopsOnly()

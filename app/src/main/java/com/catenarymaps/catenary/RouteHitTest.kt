@@ -11,7 +11,9 @@ data class RouteClickLookup(
     val bus: Boolean,
     val localRail: Boolean,
     val intercityRail: Boolean,
-    val other: Boolean
+    val other: Boolean,
+    // Defaulted so a lookup persisted by an older app version still deserializes.
+    val coach: Boolean = false
 )
 
 @Serializable

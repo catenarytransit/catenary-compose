@@ -51,6 +51,7 @@ fun AddStops(
 
     // Vector sources
     val busStopsSource = rememberVectorSource(uri = STOP_SOURCES.getValue("busstops"))
+    val coachStopsSource = rememberVectorSource(uri = STOP_SOURCES.getValue("coachstops"))
     val railStopsSource = rememberVectorSource(uri = STOP_SOURCES.getValue("railstops"))
     val otherStopsSource = rememberVectorSource(uri = STOP_SOURCES.getValue("otherstops"))
     val osmStopsSource = rememberVectorSource(uri = STOP_SOURCES.getValue("osmstations"))
@@ -207,7 +208,9 @@ fun AddStops(
                 childrenRtEq(1),
             ),
             has("osm_station_id").not(),
-            (rtEq(12))
+            (rtEq(12)),
+            (rtEq(7)),
+            childrenRtEq(7)
         )
     val isTram =
         all(
@@ -277,6 +280,58 @@ fun AddStops(
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
         visible = (layerSettings.bus as LayerCategorySettings).labelstops
+    )
+
+    /* ============================================================
+    COACH (coachstops, route_type 200). Off by default.
+    ============================================================ */
+    val isCoachStop = any(rtEq(200), childrenRtEq(200))
+
+    CircleLayer(
+        id = LayersPerCategory.Coach.Stops,
+        source = coachStopsSource,
+        sourceLayer = "data",
+        color = const(circleInside),
+        radius =
+            interpolate(
+                type = linear(),
+                input = zoom(),
+                7 to const(1.2.dp),
+                10 to const(2.5.dp),
+                13 to const(4.dp)
+            ),
+        strokeColor = busStrokeColorExpr,
+        strokeWidth = step(input = zoom(), const(1.0.dp), 12.0 to const(1.4.dp)),
+        strokeOpacity = step(input = zoom(), const(0.6f), 13.0 to const(0.8f)),
+        opacity = const(0.8f),
+        minZoom = 8f,
+        filter = isCoachStop,
+        visible = layerSettings.coach.stops
+    )
+
+    SymbolLayer(
+        id = LayersPerCategory.Coach.LabelStops,
+        source = coachStopsSource,
+        sourceLayer = "data",
+        textField = get("displayname").cast(),
+        textFont = barlowMedium,
+        textSize =
+            interpolate(
+                type = linear(),
+                input = zoom(),
+                9 to const(0.4375f).em, // 7px
+                13 to const(0.5625f).em, // 9px
+                16 to const(0.6875f).em // 11px
+            ),
+        textOffset = offset(0.em, 0.5.em),
+        textColor = if (isDark) const(Color(0xFFEEE6FE)) else const(Color(0xFF2A2A2A)),
+        textHaloColor = if (isDark) const(Color(0xFF0F172A)) else const(Color.White),
+        textHaloWidth = const(0.6.dp),
+        minZoom = 11f,
+        textJustify = const(TextJustify.Left),
+        textAnchor = const(SymbolAnchor.Left),
+        filter = isCoachStop,
+        visible = layerSettings.coach.labelstops
     )
 
     /* ============================================================
