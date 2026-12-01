@@ -108,6 +108,7 @@ suspend fun processRealtimeDataV2(
             chateauData.categories?.let { categories ->
                 val categoryMap = mapOf(
                     "bus" to categories.bus,
+                    "coach" to categories.coach,
                     "metro" to categories.metro,
                     "rail" to categories.rail,
                     "other" to categories.other
