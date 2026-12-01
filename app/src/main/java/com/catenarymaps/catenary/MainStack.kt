@@ -10,6 +10,14 @@ data class StackInterface(val data: CatenaryStackEnum)
 @Serializable
 sealed interface CatenaryStackEnum {
     @Serializable
+    data class HazardStack(
+        val title: String,
+        val source: String,
+        val fields: Map<String, String>,
+        val url: String? = null
+    ) : CatenaryStackEnum
+
+    @Serializable
     data object DirectionsStack : CatenaryStackEnum
 
     /** Journey guidance is its own destination, never the planner search results. */
