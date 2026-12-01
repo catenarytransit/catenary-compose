@@ -642,6 +642,7 @@ fun MapSelectionScreen(
                         parameters.append("local_rail", lookup.localRail.toString())
                         parameters.append("intercity_rail", lookup.intercityRail.toString())
                         parameters.append("other", lookup.other.toString())
+                        parameters.append("coach", lookup.coach.toString())
                     }
                 }.body<List<ServerRouteHit>>()
             }

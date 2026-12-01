@@ -69,7 +69,9 @@ internal fun matchesDepartureRouteFilters(
     it.key in selected && it.key.chateau == chateau && routeId in it.routeIds
 }
 
+// Coaches (200-209) get their own tab, separate from local buses.
 internal fun departureRouteMode(routeType: Int): String = when (routeType) {
+    in 200..209 -> "coach"
     3, 11, 700 -> "bus"
     0, 1, 5, 7, 12, 900 -> "metro"
     2, 106, 107, 101, 100, 102, 103 -> "rail"

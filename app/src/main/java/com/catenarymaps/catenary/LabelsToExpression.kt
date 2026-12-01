@@ -78,11 +78,12 @@ internal fun contextVehicleLabelExpression(
     fun label(category: LayerCategorySettings) =
         interpretLabelsToExpression(category.labelrealtimedots, usUnits, speedProperty)
 
-    // Match Spruce's normal realtime categories; also accept extended coach
-    // types from a selected trip's static GTFS metadata.
+    // Match Spruce's normal realtime categories; coach has its own settings and
+    // also accepts extended coach types from a selected trip's static GTFS metadata.
     return switch(
         input = get("route_type").cast<FloatValue>(),
-        case(label = listOf(3, 11) + (200..209), output = label(settings.bus)),
+        case(label = listOf(3, 11), output = label(settings.bus)),
+        case(label = (200..209).toList(), output = label(settings.coach)),
         case(label = listOf(0, 1, 5, 7, 12), output = label(settings.localrail)),
         case(label = 2, output = label(settings.intercityrail)),
         fallback = label(settings.other)

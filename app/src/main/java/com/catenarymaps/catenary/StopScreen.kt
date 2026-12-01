@@ -482,7 +482,7 @@ fun StopScreen(
             modes.add(getModeForEvent(ev, rType, sName))
         }
 
-        val order = listOf("rail", "rer", "transilien", "metro", "bus", "other")
+        val order = listOf("rail", "rer", "transilien", "metro", "bus", "coach", "other")
         val newAvailable = order.filter { modes.contains(it) }
         availableModes = newAvailable
 
@@ -1468,6 +1468,7 @@ fun StopScreen(
                                         "transilien" -> stringResource(R.string.heading_transilien)
                                         "metro" -> stringResource(R.string.heading_local_rail)
                                         "bus" -> stringResource(R.string.heading_bus)
+                                        "coach" -> stringResource(R.string.heading_coach)
                                         else -> stringResource(R.string.heading_other)
                                     }
 

@@ -349,6 +349,17 @@ private fun SharedPreferences.writePinState(pin: PinState) {
 }
 
 object LayersPerCategory {
+    object Coach {
+        const val Shapes = "coach-shapes"
+        const val LabelShapes = "coach-labelshapes"
+        const val Stops = "coach-stops"
+        const val LabelStops = "coach-labelstops"
+        const val Livedots = "coach-livedots"
+        const val Labeldots = "coach-labeldots"
+        const val Pointing = "coach-pointing"
+        const val PointingShell = "coach-pointingshell"
+    }
+
     object Bus {
         const val Shapes = "bus-shapes"
         const val LabelShapes = "bus-labelshapes"
@@ -449,6 +460,16 @@ object LayersPerCategory {
 // Top-level data structure for all layer settings
 data class AllLayerSettings(
     var bus: LayerCategorySettings = LayerCategorySettings(),
+    // Coach is off until the user opts in: live vehicles, routes and stops (and their labels).
+    // Settings saved before this existed fall back to this default.
+    var coach: LayerCategorySettings =
+        LayerCategorySettings(
+            visiblerealtimedots = false,
+            labelshapes = false,
+            stops = false,
+            shapes = false,
+            labelstops = false
+        ),
     var localrail: LayerCategorySettings = LayerCategorySettings(),
     var intercityrail: LayerCategorySettings =
         LayerCategorySettings(labelrealtimedots = LabelSettings(trip = true)),
@@ -459,6 +480,7 @@ data class AllLayerSettings(
     operator fun get(key: String): Any? {
         return when (key) {
             "bus" -> bus
+            "coach" -> coach
             "localrail" -> localrail
             "intercityrail" -> intercityrail
             "other" -> other
@@ -472,6 +494,7 @@ data class AllLayerSettings(
 fun AllLayerSettings.category(tab: String): LayerCategorySettings? =
     when (tab) {
         "bus" -> bus
+        "coach" -> coach
         "localrail" -> localrail
         "intercityrail" -> intercityrail
         "other" -> other
@@ -485,6 +508,7 @@ fun AllLayerSettings.updateCategory(
 ): AllLayerSettings =
     when (tab) {
         "bus" -> copy(bus = transform(bus))
+        "coach" -> copy(coach = transform(coach))
         "localrail" -> copy(localrail = transform(localrail))
         "intercityrail" -> copy(intercityrail = transform(intercityrail))
         "other" -> copy(other = transform(other))
@@ -564,6 +588,7 @@ private fun SharedPreferences.readLayerSettings(): AllLayerSettings? {
 val STOP_SOURCES =
     mapOf(
         "busstops" to "https://birch6.catenarymaps.org/busstops",
+        "coachstops" to "https://birch6.catenarymaps.org/coachstops",
         "stationfeatures" to "https://birch7.catenarymaps.org/station_features",
         "railstops" to "https://birch5.catenarymaps.org/unmatched_railstops",
         "otherstops" to "https://birch8.catenarymaps.org/otherstops",
@@ -2356,6 +2381,8 @@ class MainActivity : ComponentActivity() {
                             setOf(
                                 LayersPerCategory.Bus.Livedots,
                                 LayersPerCategory.Bus.Labeldots,
+                                LayersPerCategory.Coach.Livedots,
+                                LayersPerCategory.Coach.Labeldots,
                                 LayersPerCategory.TrajectoryBus.Livedots,
                                 LayersPerCategory.TrajectoryBus.Labeldots,
                                 LayersPerCategory.Other.Livedots,
@@ -2387,6 +2414,8 @@ class MainActivity : ComponentActivity() {
                             setOf(
                                 LayersPerCategory.Bus.Stops,
                                 LayersPerCategory.Bus.LabelStops,
+                                LayersPerCategory.Coach.Stops,
+                                LayersPerCategory.Coach.LabelStops,
                                 LayersPerCategory.Other.Stops,
                                 LayersPerCategory.Other.LabelStops,
                                 LayersPerCategory.IntercityRail.Stops,
@@ -2515,6 +2544,25 @@ class MainActivity : ComponentActivity() {
                                     return@MaplibreMap ClickResult.Consume
                                 }
 
+                                // Emergency labels are selectable, but never steal a directions endpoint.
+                                if (vehicleFeatures.isEmpty() && stopFeatures.isEmpty() && osmStationFeatures.isEmpty()) {
+                                    val hazard = hazardLabelLayers.firstNotNullOfOrNull { layer ->
+                                        projection.queryRenderedFeatures(clickRect, listOf(layer))
+                                            .firstNotNullOfOrNull { feature ->
+                                                feature.properties?.let { hazardDetails(layer, it) }
+                                            }
+                                    }
+                                    if (hazard != null) {
+                                        catenaryStack = ArrayDeque(catenaryStack).apply { addLast(hazard) }
+                                        scope.launch {
+                                            if (draggableState.currentValue == SheetSnapPoint.Collapsed) {
+                                                draggableState.animateTo(normalSheetTarget)
+                                            }
+                                        }
+                                        return@MaplibreMap ClickResult.Consume
+                                    }
+                                }
+
                                 // A clicked POI icon or label takes precedence over
                                 // route lines underneath, but not transit features.
                                 if (vehicleFeatures.isEmpty() &&
@@ -2564,12 +2612,14 @@ class MainActivity : ComponentActivity() {
                                         bus = visible.bus.shapes || visible.bus.labelshapes,
                                         localRail = visible.localrail.shapes || visible.localrail.labelshapes,
                                         intercityRail = visible.intercityrail.shapes || visible.intercityrail.labelshapes,
-                                        other = visible.other.shapes || visible.other.labelshapes
+                                        other = visible.other.shapes || visible.other.labelshapes,
+                                        coach = visible.coach.shapes || visible.coach.labelshapes
                                     )
                                 } else null
                                 val shouldQueryRoutes = routeLookup != null &&
                                         (routeLookup.bus || routeLookup.localRail ||
-                                                routeLookup.intercityRail || routeLookup.other)
+                                                routeLookup.intercityRail || routeLookup.other ||
+                                                routeLookup.coach)
 
                                 if (vehicleFeatures.isEmpty() &&
                                     stopFeatures.isEmpty() &&
@@ -3016,6 +3066,27 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
+                            val coachDotsSrc: MutableState<GeoJsonSource> =
+                                remember {
+                                    mutableStateOf(
+                                        GeoJsonSource(
+                                            "coach_dots",
+                                            GeoJsonData
+                                                .Features(
+                                                    FeatureCollection(
+                                                        emptyList<
+                                                                Feature<
+                                                                        Point,
+                                                                        Map<
+                                                                                String,
+                                                                                Any>>>()
+                                                    )
+                                                ),
+                                            GeoJsonOptions()
+                                        )
+                                    )
+                                }
+
                             val metroDotsSrc: MutableState<GeoJsonSource> =
                                 remember {
                                     mutableStateOf(
@@ -3337,6 +3408,7 @@ class MainActivity : ComponentActivity() {
 
                             // Wildfire map overlay layers
                             WildfireMapLayers(darkMode = isDark)
+                            FloodAlertLayers(darkMode = isDark)
 
                             // --- Detour Line ---
                             LineLayer(
@@ -3693,6 +3765,7 @@ class MainActivity : ComponentActivity() {
                                 vehicleLocationsV2 = locationsV2,
                                 routeCache = cache,
                                 busDotsSrc = busDotsSrc,
+                                coachDotsSrc = coachDotsSrc,
                                 metroDotsSrc = metroDotsSrc,
                                 railDotsSrc = railDotsSrc,
                                 otherDotsSrc = otherDotsSrc,
@@ -4069,6 +4142,8 @@ class MainActivity : ComponentActivity() {
                                         // Render the current stack
                                         // screen
                                         when (currentScreen) {
+                                            is CatenaryStackEnum.HazardStack -> HazardDetailsScreen(currentScreen, onBack, onHome)
+
                                             is CatenaryStackEnum.ActiveJourneyDetailsStack -> {
                                                 activeJourneyPlanner.selectedJourney?.let { journey ->
                                                     if (isLandscape) {
@@ -5710,6 +5785,7 @@ class MainActivity : ComponentActivity() {
                                     "intercityrail",
                                     "localrail",
                                     "bus",
+                                    "coach",
                                     "other",
                                     "more"
                                 )
@@ -5802,6 +5878,10 @@ class MainActivity : ComponentActivity() {
                                                         R.string
                                                             .heading_bus
 
+                                                    "coach" ->
+                                                        R.string
+                                                            .heading_coach
+
                                                     "other" ->
                                                         R.string
                                                             .heading_other
@@ -5859,6 +5939,7 @@ class MainActivity : ComponentActivity() {
                                             "intercityrail",
                                             "localrail",
                                             "bus",
+                                            "coach",
                                             "other"
                                         )
                                     ) {
@@ -6693,7 +6774,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun LayerTabs(selectedTab: String, onTabSelected: (String) -> Unit) {
-    val tabs = listOf("intercityrail", "localrail", "bus", "other")
+    val tabs = listOf("intercityrail", "localrail", "bus", "coach", "other")
 
     Row(
         modifier = Modifier
@@ -6715,6 +6796,9 @@ fun LayerTabs(selectedTab: String, onTabSelected: (String) -> Unit) {
 
                     "bus" ->
                         R.string.heading_bus
+
+                    "coach" ->
+                        R.string.heading_coach
 
                     "other" ->
                         R.string.heading_other

@@ -47,6 +47,7 @@ fun AddLiveDots(
     vehicleLocationsV2: Map<String, Map<String, Map<Int, Map<Int, Map<String, VehiclePosition>>>>>,
     routeCache: Map<String, Map<String, RouteCacheEntry>>,
     busDotsSrc: MutableState<GeoJsonSource>,
+    coachDotsSrc: MutableState<GeoJsonSource>,
     metroDotsSrc: MutableState<GeoJsonSource>,
     railDotsSrc: MutableState<GeoJsonSource>,
     otherDotsSrc: MutableState<GeoJsonSource>,
@@ -109,6 +110,7 @@ fun AddLiveDots(
     LaunchedEffect(vehicleLocationsV2, routeCache, isDark, usUnits) {
         println("Rerender")
         updateIfChanged("bus", busDotsSrc)
+        updateIfChanged("coach", coachDotsSrc)
         updateIfChanged("metro", metroDotsSrc)
         updateIfChanged("rail", railDotsSrc)
         updateIfChanged("other", otherDotsSrc)
@@ -178,6 +180,38 @@ fun AddLiveDots(
         railInFrame = railinframe
     )
 
+    // Layers for COACH (own source; sparse intercity vehicles)
+    LiveDotLayers(
+        category = "coach",
+        source = coachDotsSrc.value,
+        settings = layerSettings.coach.labelrealtimedots,
+        isVisible = layerSettings.coach.visiblerealtimedots,
+        baseFilter =
+            if (showZombieBuses)
+                all(applyFilterToLiveDots)
+            else
+                all(
+                    feature.has("trip_id"),
+                    get("trip_id").cast<StringValue>().neq(const("")),
+                    applyFilterToLiveDots
+                ),
+        bearingFilter =
+            all(
+                applyFilterToLiveDots,
+                get("has_bearing").cast<BooleanValue>().eq(const(true)),
+                if (showZombieBuses) all()
+                else
+                    all(
+                        feature.has("trip_id"),
+                        get("trip_id").cast<StringValue>().neq(const(""))
+                    )
+            ),
+        usUnits = usUnits,
+        isDark = isDark,
+        layerIdPrefix = LayersPerCategory.Coach,
+        railInFrame = railinframe
+    )
+
     // Layers for METRO/TRAM share the metro source but
     // are filtered
     LiveDotLayers(
@@ -194,7 +228,7 @@ fun AddLiveDots(
         baseFilter =
             all(
                 applyFilterToLiveDots,
-                any(rtEq(1), rtEq(12)),
+                any(rtEq(1), rtEq(7), rtEq(12)),
                 if (showZombieBuses) all()
                 else
                     all(
@@ -216,7 +250,7 @@ fun AddLiveDots(
         bearingFilter =
             all(
                 applyFilterToLiveDots,
-                any(rtEq(1), rtEq(12)),
+                any(rtEq(1), rtEq(7), rtEq(12)),
                 get("has_bearing")
                     .cast<
                             BooleanValue>()
@@ -417,10 +451,10 @@ fun AddLiveDots(
         source = trajMetroDotsSrc.value,
         settings = (layerSettings["localrail"] as LayerCategorySettings).labelrealtimedots,
         isVisible = (layerSettings["localrail"] as LayerCategorySettings).visiblerealtimedots,
-        baseFilter = all(applyFilterToLiveDots, any(rtEq(1), rtEq(12))),
+        baseFilter = all(applyFilterToLiveDots, any(rtEq(1), rtEq(7), rtEq(12))),
         bearingFilter = all(
             applyFilterToLiveDots,
-            any(rtEq(1), rtEq(12)),
+            any(rtEq(1), rtEq(7), rtEq(12)),
             get("has_bearing").cast<BooleanValue>().eq(const(true))
         ),
         usUnits = usUnits,
@@ -507,6 +541,13 @@ fun LiveDotLayers(
             LayersPerCategory.Bus.PointingShell
         )
 
+        is LayersPerCategory.Coach -> listOf(
+            LayersPerCategory.Coach.Livedots,
+            LayersPerCategory.Coach.Labeldots,
+            LayersPerCategory.Coach.Pointing,
+            LayersPerCategory.Coach.PointingShell
+        )
+
         is LayersPerCategory.TrajectoryBus -> listOf(
             LayersPerCategory.TrajectoryBus.Livedots,
             LayersPerCategory.TrajectoryBus.Labeldots,
@@ -578,7 +619,8 @@ fun LiveDotLayers(
     val vehicleColor = get(contrastColorProp).cast<ColorValue>()
     val bearingColor = get(contrastBearingColorProp).cast<ColorValue>()
 
-    val styles = getLiveDotStyle(category, settings, railInFrame, isDark)
+    // Coaches are drawn like buses.
+    val styles = getLiveDotStyle(if (category == "coach") "bus" else category, settings, railInFrame, isDark)
 
     val actualBaseFilter = if (category == "other") {
         all(baseFilter, get("route_type").cast<NumberValue<EquatableValue>>().neq(const(6)))
