@@ -2547,7 +2547,7 @@ class MainActivity : ComponentActivity() {
                                 // Emergency labels are selectable, but never steal a directions endpoint.
                                 if (vehicleFeatures.isEmpty() && stopFeatures.isEmpty() && osmStationFeatures.isEmpty()) {
                                     val hazard = hazardLabelLayers.firstNotNullOfOrNull { layer ->
-                                        projection.queryRenderedFeatures(clickRect, listOf(layer))
+                                        projection.queryRenderedFeatures(clickRect, setOf(layer))
                                             .firstNotNullOfOrNull { feature ->
                                                 feature.properties?.let { hazardDetails(layer, it) }
                                             }
