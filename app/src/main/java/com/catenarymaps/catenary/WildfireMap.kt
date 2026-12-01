@@ -174,10 +174,9 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
         textSize = interpolate(
             linear(),
             zoom(),
-            7.0 to const(0.8f).em, // 8px approx 0.8em if base is 10? Assuming em unit.
-            // Original: 8, 13. MapLibre default is usually 16px? 
-            // AddShapes uses 0.5em ~ 8px.
-            // Let's use em to match consistency.
+            6.0 to const(0.4f).em,
+            7.0 to const(0.55f).em,
+            8.0 to const(0.85f).em,
             9.0 to const(1.3f).em
         ),
         textFont = const(listOf("NotoSans-Bold")),
@@ -215,7 +214,9 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
         textSize = interpolate(
             linear(),
             zoom(),
-            7.0 to const(0.8f).em,
+            6.0 to const(0.4f).em,
+            7.0 to const(0.55f).em,
+            8.0 to const(0.85f).em,
             9.0 to const(1.25f).em
         ),
         textFont = const(listOf("NotoSans-Bold")),
