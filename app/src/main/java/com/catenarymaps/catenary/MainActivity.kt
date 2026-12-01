@@ -460,10 +460,16 @@ object LayersPerCategory {
 // Top-level data structure for all layer settings
 data class AllLayerSettings(
     var bus: LayerCategorySettings = LayerCategorySettings(),
-    // Coach shows vehicles and stops by default; routes (shapes and labels) are off until
-    // the user opts in. Settings saved before this existed fall back to this default.
+    // Coach is off until the user opts in: live vehicles, routes and stops (and their labels).
+    // Settings saved before this existed fall back to this default.
     var coach: LayerCategorySettings =
-        LayerCategorySettings(labelshapes = false, shapes = false),
+        LayerCategorySettings(
+            visiblerealtimedots = false,
+            labelshapes = false,
+            stops = false,
+            shapes = false,
+            labelstops = false
+        ),
     var localrail: LayerCategorySettings = LayerCategorySettings(),
     var intercityrail: LayerCategorySettings =
         LayerCategorySettings(labelrealtimedots = LabelSettings(trip = true)),
