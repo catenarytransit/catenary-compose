@@ -151,7 +151,11 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
         id = "evacuation_ca_fire_bounds",
         source = evacuationCaSource,
         minZoom = 5f,
-        color = const(Color(0xFFDD3300)),
+        color = switch(
+            input = get("zone_status").cast<StringValue>(),
+            case(label = listOf("Evacuation Warning", "Warning", "Advisory"), output = const(Color(0xFFFFC107))),
+            fallback = const(Color(0xFFDD3300))
+        ),
         opacity = interpolate(
             linear(),
             zoom(),
@@ -177,7 +181,11 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
             9.0 to const(1.3f).em
         ),
         textFont = const(listOf("NotoSans-Bold")),
-        textColor = const(if (darkMode) Color(0xFFCCAAAA) else Color(0xFFCC0000))
+        textColor = switch(
+            input = get("zone_status").cast<StringValue>(),
+            case(label = listOf("Evacuation Warning", "Warning", "Advisory"), output = const(if (darkMode) Color(0xFFFFD54F) else Color(0xFF9A7100))),
+            fallback = const(if (darkMode) Color(0xFFCCAAAA) else Color(0xFFCC0000))
+        )
     )
 
     // LA Evac
@@ -185,7 +193,11 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
         id = "los_angeles_city_fire_evac_bounds",
         source = laEvacSource,
         minZoom = 5f,
-        color = const(Color(0xFFDD3300)),
+        color = switch(
+            input = get("Label").cast<StringValue>(),
+            case(label = listOf("Warning", "Evacuation Warning"), output = const(Color(0xFFFFC107))),
+            fallback = const(Color(0xFFDD3300))
+        ),
         opacity = interpolate(
             linear(),
             zoom(),
@@ -207,7 +219,11 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
             9.0 to const(1.25f).em
         ),
         textFont = const(listOf("NotoSans-Bold")),
-        textColor = const(if (darkMode) Color(0xFFCCAAAA) else Color(0xFFCC0000))
+        textColor = switch(
+            input = get("Label").cast<StringValue>(),
+            case(label = listOf("Warning", "Evacuation Warning"), output = const(if (darkMode) Color(0xFFFFD54F) else Color(0xFF9A7100))),
+            fallback = const(if (darkMode) Color(0xFFCCAAAA) else Color(0xFFCC0000))
+        )
     )
 
     // Fire Names
