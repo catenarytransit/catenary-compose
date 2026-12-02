@@ -34,6 +34,8 @@ import org.maplibre.compose.sources.rememberVectorSource
 
 val SHAPES_SOURCES =
     mapOf(
+        "railsegments" to "https://birch.catenarymaps.org/rail_shape_segments",
+        "railunprocessed" to "https://birch.catenarymaps.org/rail_shapes_unprocessed",
         "intercityrailshapes" to "https://birch1.catenarymaps.org/shapes_intercity_rail",
         "localcityrailshapes" to "https://birch2.catenarymaps.org/shapes_local_rail",
         "othershapes" to "https://birch3.catenarymaps.org/shapes_ferry",
@@ -50,6 +52,9 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
         rememberVectorSource(uri = SHAPES_SOURCES.getValue("intercityrailshapes"))
     val localCityRailSource =
         rememberVectorSource(uri = SHAPES_SOURCES.getValue("localcityrailshapes"))
+
+    val railSegmentsSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("railsegments"))
+    val railUnprocessedSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("railunprocessed"))
 
     val bus = layerSettings.bus as LayerCategorySettings
 
@@ -332,69 +337,87 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
             fallback = const(0.9f)
         )
 
-    LineLayer(
-        id = LayersPerCategory.IntercityRail.Shapes,
-        source = intercityRailSource,
-        sourceLayer = "data",
-        color = colorLine,
-        width =
-            interpolate(
-                type = linear(),
-                input = zoom(),
-                3 to const(0.1.dp),
-                5 to const(0.2.dp),
-                7 to const(0.6.dp),
-                9 to const(0.7.dp),
-                11 to const(2.0.dp),
-                12 to const(2.3.dp),
-            ),
-        opacity = line_opacity_intercity,
-        minZoom = 3f,
-        visible = intercitySettings.shapes,
-        filter =
-            all(
-                any(get("route_type").cast<NumberValue<EquatableValue>>().eq(const(2))),
+    for ((suffix, railSource) in listOf(
+        "" to intercityRailSource,
+        "-railsegments" to railSegmentsSource,
+        "-railunprocessed" to railUnprocessedSource
+    )) {
+        androidx.compose.runtime.key(suffix) {
+            LineLayer(
+                id = LayersPerCategory.IntercityRail.Shapes + suffix,
+                source = railSource,
+                sourceLayer = "data",
+                color = colorLine,
+                width =
+                    interpolate(
+                        type = linear(),
+                        input = zoom(),
+                        3 to const(0.1.dp),
+                        5 to const(0.2.dp),
+                        7 to const(0.6.dp),
+                        9 to const(0.7.dp),
+                        11 to const(2.0.dp),
+                        12 to const(2.3.dp),
+                    ),
+                opacity = line_opacity_intercity,
+                minZoom = if (suffix.isEmpty()) 12f else 3f,
+                maxZoom = if (suffix.isEmpty()) 24f else 12f,
+                visible = intercitySettings.shapes,
+                filter =
+                    all(
+                        any(get("route_type").cast<NumberValue<EquatableValue>>().eq(const(2))),
+                    )
             )
-    )
+        }
+    }
 
     // labelshapes
-    SymbolLayer(
-        id = LayersPerCategory.IntercityRail.LabelShapes,
-        source = intercityRailSource,
-        sourceLayer = "data",
-        placement = const(SymbolPlacement.Line),
-        textField =
-            get("route_label")
-                .cast<StringValue>(), // your JS toggles debug; you can replicate if
-        // needed
-        textFont =
-            step(
-                input = zoom(),
-                const(listOf("Arimo-SemiBold")),
-                8.0 to const(listOf("Arimo-Bold"))
-            ),
-        textSize =
-            interpolate(
-                type = linear(),
-                input = zoom(),
-                3 to const(0.375f).em, // 6px
-                6 to const(0.4375f).em, // 7px
-                9 to const(0.5625f).em, // 9px
-                13 to const(0.6875f).em // 11px
-            ),
-        textIgnorePlacement = const(false),
-        textAllowOverlap = const(false),
-        textColor = colorText,
-        textHaloColor = colorLine,
-        textHaloWidth = const(1.dp),
-        textHaloBlur = const(1.dp),
-        minZoom = 6.5f,
-        visible = intercitySettings.labelshapes,
-        filter =
-            all(
-                any(get("route_type").cast<NumberValue<EquatableValue>>().eq(const(2))),
+    for ((suffix, railSource) in listOf(
+        "" to intercityRailSource,
+        "-railsegments" to railSegmentsSource,
+        "-railunprocessed" to railUnprocessedSource
+    )) {
+        androidx.compose.runtime.key(suffix) {
+            SymbolLayer(
+                id = LayersPerCategory.IntercityRail.LabelShapes + suffix,
+                source = railSource,
+                sourceLayer = "data",
+                placement = const(SymbolPlacement.Line),
+                textField =
+                    get("route_label")
+                        .cast<StringValue>(), // your JS toggles debug; you can replicate if
+                // needed
+                textFont =
+                    step(
+                        input = zoom(),
+                        const(listOf("Arimo-SemiBold")),
+                        8.0 to const(listOf("Arimo-Bold"))
+                    ),
+                textSize =
+                    interpolate(
+                        type = linear(),
+                        input = zoom(),
+                        3 to const(0.375f).em, // 6px
+                        6 to const(0.4375f).em, // 7px
+                        9 to const(0.5625f).em, // 9px
+                        13 to const(0.6875f).em // 11px
+                    ),
+                textIgnorePlacement = const(false),
+                textAllowOverlap = const(false),
+                textColor = colorText,
+                textHaloColor = colorLine,
+                textHaloWidth = const(1.dp),
+                textHaloBlur = const(1.dp),
+                minZoom = if (suffix.isEmpty()) 12f else 6.5f,
+                maxZoom = if (suffix.isEmpty()) 24f else 12f,
+                visible = intercitySettings.labelshapes,
+                filter =
+                    all(
+                        any(get("route_type").cast<NumberValue<EquatableValue>>().eq(const(2))),
+                    )
             )
-    )
+        }
+    }
 
     /* =========================
     METRO (localcityrailshapes, route_type 1, 7 or 12)
@@ -402,87 +425,105 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
 
     // shapes
 
-    LineLayer(
-        id = LayersPerCategory.Metro.Shapes,
-        source = localCityRailSource,
-        sourceLayer = "data",
-        color = colorLine,
-        width =
-            interpolate(
-                type = linear(),
-                input = zoom(),
-                5 to const(0.2.dp),
-                6 to const(0.4.dp),
-                7 to const(0.5.dp),
-                9 to const(1.0.dp),
-                11 to const(1.5.dp),
-                12 to const(2.2.dp),
-            ),
-        opacity = const(1f),
-        minZoom = 5f,
-        visible = localRailSettings.shapes,
-        filter =
-            all(
-                any(
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(1)),
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(7)),
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(12))
-                ),
-                all(
-                    const("nyct").eq(get("chateau").cast()),
-                    const(true).eq(get("stop_to_stop_generated").cast())
-                )
-                    .not()
+    for ((suffix, railSource) in listOf(
+        "" to localCityRailSource,
+        "-railsegments" to railSegmentsSource,
+        "-railunprocessed" to railUnprocessedSource
+    )) {
+        androidx.compose.runtime.key(suffix) {
+            LineLayer(
+                id = LayersPerCategory.Metro.Shapes + suffix,
+                source = railSource,
+                sourceLayer = "data",
+                color = colorLine,
+                width =
+                    interpolate(
+                        type = linear(),
+                        input = zoom(),
+                        5 to const(0.2.dp),
+                        6 to const(0.4.dp),
+                        7 to const(0.5.dp),
+                        9 to const(1.0.dp),
+                        11 to const(1.5.dp),
+                        12 to const(2.2.dp),
+                    ),
+                opacity = const(1f),
+                minZoom = if (suffix.isEmpty()) 12f else 5f,
+                maxZoom = if (suffix.isEmpty()) 24f else 12f,
+                visible = localRailSettings.shapes,
+                filter =
+                    all(
+                        any(
+                            get("route_type")
+                                .cast<NumberValue<EquatableValue>>()
+                                .eq(const(1)),
+                            get("route_type")
+                                .cast<NumberValue<EquatableValue>>()
+                                .eq(const(7)),
+                            get("route_type")
+                                .cast<NumberValue<EquatableValue>>()
+                                .eq(const(12))
+                        ),
+                        all(
+                            const("nyct").eq(get("chateau").cast()),
+                            const(true).eq(get("stop_to_stop_generated").cast())
+                        )
+                            .not()
+                    )
             )
-    )
+        }
+    }
 
     // labelshapes
-    SymbolLayer(
-        id = LayersPerCategory.Metro.LabelShapes,
-        source = localCityRailSource,
-        sourceLayer = "data",
-        placement = const(SymbolPlacement.Line),
-        textField = coalesce(get("route_label").cast(), const("")),
-        textFont = const(listOf("Arimo-Bold")),
-        textSize =
-            interpolate(
-                type = linear(),
-                input = zoom(),
-                3 to const(0.4375f).em, // 7px
-                9 to const(0.5625f).em, // 9px
-                13 to const(0.6875f).em // 11px
-            ),
-        textIgnorePlacement = const(false),
-        textAllowOverlap = const(false),
-        textPitchAlignment = const(TextPitchAlignment.Viewport),
-        // text color: if color == '000000' use white else '#'+text_color
-        textColor = colorText,
-        textHaloColor = colorLine,
-        textHaloWidth = const(1.dp),
-        textHaloBlur = const(1.dp),
-        minZoom = 6f,
-        visible = localRailSettings.labelshapes,
-        filter =
-            all(
-                any(
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(1)),
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(7)),
-                    get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
-                        .eq(const(12))
-                )
+    for ((suffix, railSource) in listOf(
+        "" to localCityRailSource,
+        "-railsegments" to railSegmentsSource,
+        "-railunprocessed" to railUnprocessedSource
+    )) {
+        androidx.compose.runtime.key(suffix) {
+            SymbolLayer(
+                id = LayersPerCategory.Metro.LabelShapes + suffix,
+                source = railSource,
+                sourceLayer = "data",
+                placement = const(SymbolPlacement.Line),
+                textField = coalesce(get("route_label").cast(), const("")),
+                textFont = const(listOf("Arimo-Bold")),
+                textSize =
+                    interpolate(
+                        type = linear(),
+                        input = zoom(),
+                        3 to const(0.4375f).em, // 7px
+                        9 to const(0.5625f).em, // 9px
+                        13 to const(0.6875f).em // 11px
+                    ),
+                textIgnorePlacement = const(false),
+                textAllowOverlap = const(false),
+                textPitchAlignment = const(TextPitchAlignment.Viewport),
+                // text color: if color == '000000' use white else '#'+text_color
+                textColor = colorText,
+                textHaloColor = colorLine,
+                textHaloWidth = const(1.dp),
+                textHaloBlur = const(1.dp),
+                minZoom = if (suffix.isEmpty()) 12f else 6f,
+                maxZoom = if (suffix.isEmpty()) 24f else 12f,
+                visible = localRailSettings.labelshapes,
+                filter =
+                    all(
+                        any(
+                            get("route_type")
+                                .cast<NumberValue<EquatableValue>>()
+                                .eq(const(1)),
+                            get("route_type")
+                                .cast<NumberValue<EquatableValue>>()
+                                .eq(const(7)),
+                            get("route_type")
+                                .cast<NumberValue<EquatableValue>>()
+                                .eq(const(12))
+                        )
+                    )
             )
-    )
+        }
+    }
 
     /* =========================
     TRAM (localcityrailshapes, route_type 0 or 5)
@@ -503,57 +544,75 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
                 .not(),
         )
 
-    LineLayer(
-        id = LayersPerCategory.Tram.Shapes,
-        source = localCityRailSource,
-        sourceLayer = "data",
-        color = colorLine,
-        width =
-            interpolate(
-                type = linear(),
-                input = zoom(),
-                6 to const(0.3.dp),
-                7 to const(0.4.dp),
-                9 to const(0.9.dp),
-                12 to const(2.0.dp),
-                14 to const(2.5.dp),
-            ),
-        opacity = const(1f),
-        minZoom = 5f,
-        visible = localRailSettings.shapes,
-        filter = tram_filter
-    )
+    for ((suffix, railSource) in listOf(
+        "" to localCityRailSource,
+        "-railsegments" to railSegmentsSource,
+        "-railunprocessed" to railUnprocessedSource
+    )) {
+        androidx.compose.runtime.key(suffix) {
+            LineLayer(
+                id = LayersPerCategory.Tram.Shapes + suffix,
+                source = railSource,
+                sourceLayer = "data",
+                color = colorLine,
+                width =
+                    interpolate(
+                        type = linear(),
+                        input = zoom(),
+                        6 to const(0.3.dp),
+                        7 to const(0.4.dp),
+                        9 to const(0.9.dp),
+                        12 to const(2.0.dp),
+                        14 to const(2.5.dp),
+                    ),
+                opacity = const(1f),
+                minZoom = if (suffix.isEmpty()) 12f else 5f,
+                maxZoom = if (suffix.isEmpty()) 24f else 12f,
+                visible = localRailSettings.shapes,
+                filter = tram_filter
+            )
+        }
+    }
 
     // labelshapes
-    SymbolLayer(
-        id = LayersPerCategory.Tram.LabelShapes,
-        source = localCityRailSource,
-        sourceLayer = "data",
-        placement = const(SymbolPlacement.Line),
-        textField = coalesce(get("route_label").cast(), const("")),
-        textFont =
-            step(
-                input = zoom(),
-                const(listOf("Arimo-Regular")),
-                12.0 to const(listOf("Arimo-Medium"))
-            ),
-        textSize =
-            interpolate(
-                type = linear(),
-                input = zoom(),
-                3 to const(0.4375f).em, // 7px
-                9 to const(0.5625f).em, // 9px
-                13 to const(0.6875f).em // 11px
-            ),
-        textIgnorePlacement = const(false),
-        textAllowOverlap = const(false),
-        textPitchAlignment = const(TextPitchAlignment.Viewport),
-        textColor = colorText,
-        textHaloColor = colorLine,
-        textHaloWidth = const(1.dp),
-        textHaloBlur = const(1.dp),
-        minZoom = 7.5f,
-        visible = localRailSettings.labelshapes,
-        filter = tram_filter
-    )
+    for ((suffix, railSource) in listOf(
+        "" to localCityRailSource,
+        "-railsegments" to railSegmentsSource,
+        "-railunprocessed" to railUnprocessedSource
+    )) {
+        androidx.compose.runtime.key(suffix) {
+            SymbolLayer(
+                id = LayersPerCategory.Tram.LabelShapes + suffix,
+                source = railSource,
+                sourceLayer = "data",
+                placement = const(SymbolPlacement.Line),
+                textField = coalesce(get("route_label").cast(), const("")),
+                textFont =
+                    step(
+                        input = zoom(),
+                        const(listOf("Arimo-Regular")),
+                        12.0 to const(listOf("Arimo-Medium"))
+                    ),
+                textSize =
+                    interpolate(
+                        type = linear(),
+                        input = zoom(),
+                        3 to const(0.4375f).em, // 7px
+                        9 to const(0.5625f).em, // 9px
+                        13 to const(0.6875f).em // 11px
+                    ),
+                textIgnorePlacement = const(false),
+                textAllowOverlap = const(false),
+                textPitchAlignment = const(TextPitchAlignment.Viewport),
+                textColor = colorText,
+                textHaloColor = colorLine,
+                textHaloWidth = const(1.dp),
+                textHaloBlur = const(1.dp),
+                minZoom = if (suffix.isEmpty()) 12f else 7.5f,
+                maxZoom = if (suffix.isEmpty()) 24f else 12f,
+                visible = localRailSettings.labelshapes,
+                filter = tram_filter
+            )
+        }
+    }
 }
