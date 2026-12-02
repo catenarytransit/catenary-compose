@@ -34,8 +34,8 @@ import org.maplibre.compose.sources.rememberVectorSource
 
 val SHAPES_SOURCES =
     mapOf(
-        "intercityrailshapes" to "https://birch1.catenarymaps.org/shapes_intercity_rail",
-        "localcityrailshapes" to "https://birch2.catenarymaps.org/shapes_local_rail",
+        "intercityrailshapes" to "https://birch.catenarymaps.org/shapes_intercity_rail_v2",
+        "localcityrailshapes" to "https://birch.catenarymaps.org/shapes_local_rail_v2",
         "othershapes" to "https://birch3.catenarymaps.org/shapes_ferry",
         "busshapes" to "https://birch4.catenarymaps.org/shapes_bus",
         "coachshapes" to "https://birch4.catenarymaps.org/shapes_coach"
