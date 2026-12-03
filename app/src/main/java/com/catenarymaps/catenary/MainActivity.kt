@@ -3777,67 +3777,6 @@ class MainActivity : ComponentActivity() {
                                 railInFrame = railinframe
                             )
 
-                            // Highlighted vehicle context dots.
-                            // This is the Compose equivalent of the web
-                            // livedots_context source used by selected trips
-                            // and route screens.
-                            CircleLayer(
-                                id = "major-livedots-context-dot",
-                                visible = !directionsVisible && !activeJourneyVisible,
-                                source = majorDotsSource.value,
-                                color = get("color").cast<ColorValue>(),
-                                radius =
-                                    interpolate(
-                                        linear(),
-                                        zoom(),
-                                        7.0 to const(5.dp),
-                                        10.0 to const(7.dp),
-                                        14.0 to const(11.dp)
-                                    ),
-                                strokeColor =
-                                    if (isDark) const(Color(0xFF1E293B))
-                                    else const(Color.White),
-                                strokeWidth =
-                                    interpolate(
-                                        linear(),
-                                        zoom(),
-                                        7.0 to const(2.dp),
-                                        14.0 to const(3.dp)
-                                    ),
-                                opacity = const(0.95f),
-                                strokeOpacity = const(1.0f),
-                                minZoom = 5f
-                            )
-                            SymbolLayer(
-                                id = "major-livedots-context-label",
-                                visible = !directionsVisible && !activeJourneyVisible,
-                                source = majorDotsSource.value,
-                                textField = contextVehicleLabelExpression(layerSettings.value, usUnits),
-                                textFont = const(listOf("Arimo-SemiBold")),
-                                textSize =
-                                    interpolate(
-                                        linear(),
-                                        zoom(),
-                                        7.0 to const(0.55f.em),
-                                        10.0 to const(0.65f.em),
-                                        14.0 to const(0.85f.em)
-                                    ),
-                                textColor =
-                                    get(
-                                        if (isDark) "contrastdarkmode"
-                                        else "contrastlightmode"
-                                    ).cast<ColorValue>(),
-                                textHaloColor = get("color").cast<ColorValue>(),
-                                textHaloWidth = const(3.dp),
-                                textHaloBlur = const(0.6.dp),
-                                textRadialOffset = const(0.55f.em),
-                                textAllowOverlap = const(true),
-                                textIgnorePlacement = const(true),
-                                textAnchor = const(SymbolAnchor.Left),
-                                textJustify = const(TextJustify.Left),
-                                minZoom = 5f
-                            )
-
                             // Show a dot for the user's current location
                             if (currentLocation != null) {
                                 val (lat, lon) = currentLocation!!
@@ -3885,11 +3824,72 @@ class MainActivity : ComponentActivity() {
                             // Fixed pin tied to the active map selection; no drag hitbox.
                             SelectedLocationPinLayers(pin = selectedLocationPin)
                             if (directionsVisible || activeJourneyVisible) {
-                                if (journeyMapVisible) TripPlannerMap(journeyMapPlanner, layerSettings.value, usUnits)
+                                if (journeyMapVisible) TripPlannerMap(journeyMapPlanner, majorDotsSource, locationsV2)
                                 if (journeyMapVisible || (directionsVisible && tripPlanner.mapPicking != null)) {
                                     TripPlannerEndpoints(journeyMapPlanner)
                                 }
                             }
+                            // Highlighted vehicle context dots.
+                            // This is the Compose equivalent of the web
+                            // livedots_context source used by selected trips
+                            // and route screens.
+                            CircleLayer(
+                                id = "major-livedots-context-dot",
+                                visible = journeyMapVisible || (!directionsVisible && !activeJourneyVisible),
+                                source = majorDotsSource.value,
+                                color = get("color").cast<ColorValue>(),
+                                radius =
+                                    interpolate(
+                                        linear(),
+                                        zoom(),
+                                        7.0 to const(5.dp),
+                                        10.0 to const(7.dp),
+                                        14.0 to const(11.dp)
+                                    ),
+                                strokeColor =
+                                    if (isDark) const(Color(0xFF1E293B))
+                                    else const(Color.White),
+                                strokeWidth =
+                                    interpolate(
+                                        linear(),
+                                        zoom(),
+                                        7.0 to const(2.dp),
+                                        14.0 to const(3.dp)
+                                    ),
+                                opacity = const(0.95f),
+                                strokeOpacity = const(1.0f),
+                                minZoom = 5f
+                            )
+                            SymbolLayer(
+                                id = "major-livedots-context-label",
+                                visible = journeyMapVisible || (!directionsVisible && !activeJourneyVisible),
+                                source = majorDotsSource.value,
+                                textField = contextVehicleLabelExpression(layerSettings.value, usUnits),
+                                textFont = const(listOf("Arimo-SemiBold")),
+                                textSize =
+                                    interpolate(
+                                        linear(),
+                                        zoom(),
+                                        7.0 to const(0.55f.em),
+                                        10.0 to const(0.65f.em),
+                                        14.0 to const(0.85f.em)
+                                    ),
+                                textColor =
+                                    get(
+                                        if (isDark) "contrastdarkmode"
+                                        else "contrastlightmode"
+                                    ).cast<ColorValue>(),
+                                textHaloColor = get("color").cast<ColorValue>(),
+                                textHaloWidth = const(3.dp),
+                                textHaloBlur = const(0.6.dp),
+                                textRadialOffset = const(0.55f.em),
+                                textAllowOverlap = const(true),
+                                textIgnorePlacement = const(true),
+                                textAnchor = const(SymbolAnchor.Left),
+                                textJustify = const(TextJustify.Left),
+                                minZoom = 5f
+                            )
+
                         }
 
 

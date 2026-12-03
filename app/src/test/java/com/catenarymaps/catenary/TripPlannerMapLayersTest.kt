@@ -42,4 +42,19 @@ class TripPlannerMapLayersTest {
         assertFalse(vehicle("trip-a", date = "20261119").matchesJourneyTrip(identity))
         assertTrue(VehicleRealtimeData().matchesJourneyTrip(identity))
     }
+    @Test
+    fun spruceFallbackRequiresSelectedTripAndRun() {
+        val identity = RamondaTripIdentity("agency", "trip-a", "route", "20261120", "08:00:00")
+        val vehicle = VehiclePosition(
+            position = VehiclePositionData(47.0, 8.0, null, null),
+            vehicle = VehicleDescriptor("id", "label"),
+            trip = TripDescriptor("trip-a", "route", null, null, "08:00:00", "20261120", null),
+            route_type = 2, timestamp = 1L, occupancy_status = null
+        )
+        assertTrue(vehicle.matchesSelectedJourneyTrip(identity))
+        assertFalse(vehicle.copy(trip = vehicle.trip?.copy(trip_id = "trip-b")).matchesSelectedJourneyTrip(identity))
+        assertFalse(vehicle.copy(trip = vehicle.trip?.copy(start_date = "20261119")).matchesSelectedJourneyTrip(identity))
+        assertFalse(vehicle.copy(trip = null).matchesSelectedJourneyTrip(identity))
+        assertFalse(vehicle.copy(position = null).matchesSelectedJourneyTrip(identity))
+    }
 }
