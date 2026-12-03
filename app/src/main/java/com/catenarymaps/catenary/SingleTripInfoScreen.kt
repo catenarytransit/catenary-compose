@@ -275,6 +275,109 @@ private fun projectPointOntoTripShape(
     return bestProjection
 }
 
+internal data class JourneyShapeSection(
+    val coordinates: List<Position>,
+    val outsideJourney: Boolean
+)
+
+/**
+ * Project the ordered stop calls onto the full trip shape before cutting it.
+ * Using the stop order (rather than independently snapping two endpoints)
+ * keeps successive visits to a repeated stop on the correct part of a loop.
+ * If the boundaries cannot be resolved confidently, keep the original shape.
+ */
+internal fun journeyShapeSections(
+    shape: List<Position>,
+    stops: List<Position>,
+    range: JourneyTripRange?
+): List<JourneyShapeSection> {
+    if (shape.size < 2) return emptyList()
+    val full = listOf(JourneyShapeSection(shape, false))
+    if (range == null || range.from !in stops.indices || range.to !in stops.indices ||
+        range.from >= range.to
+    ) return full
+
+    var minimumAlong = 0.0
+    var fromMeters: Double? = null
+    var toMeters: Double? = null
+    for (index in 0..range.to) {
+        val stop = stops[index]
+        val projection = projectPointOntoTripShape(
+            stop.latitude, stop.longitude, shape, minimumAlong
+        )
+        // Avoid forcing a distant/off-route stop onto unrelated geometry,
+        // especially when projecting onto the former shape of a detour.
+        if (projection == null || !projection.distanceToShapeMeters.isFinite() ||
+            projection.distanceToShapeMeters > 500.0
+        ) {
+            if (index == range.from || index == range.to) return full
+            continue
+        }
+        minimumAlong = projection.distanceAlongShapeMeters
+        if (index == range.from) fromMeters = minimumAlong
+        if (index == range.to) toMeters = minimumAlong
+    }
+    val from = fromMeters ?: return full
+    val to = toMeters ?: return full
+    if (to <= from) return full
+
+    val cumulative = DoubleArray(shape.size)
+    for (i in 1 until shape.size) {
+        val a = shape[i - 1]
+        val b = shape[i]
+        cumulative[i] = cumulative[i - 1] +
+            tripDistanceMeters(a.latitude, a.longitude, b.latitude, b.longitude)
+    }
+    val total = cumulative.last()
+    if (!total.isFinite() || total <= 0.0) return full
+
+    // Keep the original vertices and interpolate a shared boundary wherever
+    // boarding or alighting occurs within a polyline edge.
+    fun pointAt(distance: Double): Position {
+        if (distance <= 0.0) return shape.first()
+        if (distance >= total) return shape.last()
+        val end = cumulative.indexOfFirst { it >= distance }.coerceAtLeast(1)
+        val a = shape[end - 1]
+        val b = shape[end]
+        val length = cumulative[end] - cumulative[end - 1]
+        val fraction = if (length > 0.0) (distance - cumulative[end - 1]) / length else 0.0
+        return Position(
+            a.longitude + (b.longitude - a.longitude) * fraction,
+            a.latitude + (b.latitude - a.latitude) * fraction
+        )
+    }
+    fun section(start: Double, end: Double, outside: Boolean): JourneyShapeSection? {
+        if (end - start < 0.001) return null
+        val coordinates = buildList {
+            add(pointAt(start))
+            for (i in shape.indices) {
+                if (cumulative[i] > start && cumulative[i] < end) add(shape[i])
+            }
+            add(pointAt(end))
+        }
+        return JourneyShapeSection(coordinates, outside)
+    }
+    // Draw the active section last so it wins at overlapping geometry.
+    return listOfNotNull(
+        section(0.0, from, true),
+        section(to, total, true),
+        section(from, to, false)
+    )
+}
+
+private fun journeyShapeFeatures(
+    shape: List<Position>,
+    stops: List<Position>,
+    range: JourneyTripRange?,
+    properties: JsonObject
+): List<Feature<LineString, JsonObject>> =
+    journeyShapeSections(shape, stops, range).map { section ->
+        Feature(
+            geometry = LineString(section.coordinates),
+            properties = JsonObject(properties + ("journey_outside" to JsonPrimitive(section.outsideJourney)))
+        )
+    }
+
 private fun userTripMarker(
     latitude: Double,
     longitude: Double,
@@ -732,85 +835,37 @@ fun SingleTripInfoScreen(
                 android.util.Log.e("GA", "Failed to log trip details view", e)
             }
 
-            // Update trip shape
-            if (data.shape_polyline != null) {
-                val coordinates =
-                    decodePolyutil(data.shape_polyline).map {
-                        Position(it.longitude, it.latitude)
-                    }
-                val properties = buildJsonObject {
-                    put("color", JsonPrimitive(data.color ?: "#FFFFFF"))
-                    put(
-                        "text_color",
-                        JsonPrimitive(data.text_color ?: "#000000")
-                    )
-                    put(
-                        "route_label",
-                        JsonPrimitive(
-                            data.route_short_name
-                                ?: data.route_long_name
-                        )
-                    )
-                }
-                val feature =
-                    Feature(
-                        geometry = LineString(coordinates),
-                        properties = properties
-                    )
-                transitShapeSource.value.setData(
-                    GeoJsonData.Features(
-                        FeatureCollection(
-                            listOf<Feature<LineString, JsonObject>>(
-                                feature
-                            )
-                        )
-                    )
-                )
-            } else {
-                transitShapeSource.value.setData(
-                    GeoJsonData.Features(
-                        FeatureCollection(
-                            emptyList<
-                                    Feature<Point, Map<String, Any>>>()
-                        )
-                    )
-                )
-            }
-
-            // Update detour shape
-            if (data.old_shape_polyline != null) {
-                val coordinates =
-                    decodePolyutil(data.old_shape_polyline).map {
-                        Position(it.longitude, it.latitude)
-                    }
-                val properties = buildJsonObject {
-                    put("color", JsonPrimitive(data.color ?: "#FFFFFF"))
-                }
-                val feature =
-                    Feature(
-                        geometry = LineString(coordinates),
-                        properties = properties
-                    )
-                transitShapeDetourSource.value.setData(
-                    GeoJsonData.Features(
-                        FeatureCollection(
-                            listOf<Feature<LineString, JsonObject>>(
-                                feature
-                            )
-                        )
-                    )
-                )
-            } else {
-                transitShapeDetourSource.value.setData(
-                    GeoJsonData.Features(
-                        FeatureCollection(
-                            emptyList<
-                                    Feature<Point, Map<String, Any>>>()
-                        )
-                    )
-                )
-            }
         }
+    }
+
+    // Re-render when the stop list resolves or the journey selection changes,
+    // independently of analytics and the realtime trip-data refresh.
+    val shapeStops = remember(stopTimes) {
+        stopTimes.map { Position(it.raw.longitude, it.raw.latitude) }
+    }
+    LaunchedEffect(tripData, journeyRange, shapeStops) {
+        val data = tripData
+        val properties = buildJsonObject {
+            put("color", JsonPrimitive(data?.color ?: "#FFFFFF"))
+            put("text_color", JsonPrimitive(data?.text_color ?: "#000000"))
+            put("route_label", JsonPrimitive(data?.route_short_name ?: data?.route_long_name))
+        }
+        val currentFeatures = journeyShapeFeatures(
+            tripShapeForLocation, shapeStops, journeyRange, properties
+        )
+        transitShapeSource.value.setData(GeoJsonData.Features(FeatureCollection(currentFeatures)))
+
+        // The former route retains its dashed detour style, with the same
+        // selected-section emphasis when its stop projections are resolvable.
+        val oldCoordinates = data?.old_shape_polyline?.let { encoded ->
+            runCatching {
+                decodePolyutil(encoded).map { Position(it.longitude, it.latitude) }
+            }.getOrDefault(emptyList())
+        }.orEmpty()
+        val detourFeatures = journeyShapeFeatures(
+            oldCoordinates, shapeStops, journeyRange, properties
+        )
+        transitShapeDetourSource.value.setData(GeoJsonData.Features(FeatureCollection(detourFeatures)))
     }
 
     LaunchedEffect(stopTimes, tripData) {

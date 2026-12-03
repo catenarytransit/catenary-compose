@@ -165,6 +165,9 @@ import org.maplibre.compose.expressions.dsl.Feature.has
 import org.maplibre.compose.expressions.dsl.all
 import org.maplibre.compose.expressions.dsl.any
 import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.expressions.dsl.coalesce
+import org.maplibre.compose.expressions.dsl.condition
+import org.maplibre.compose.expressions.dsl.switch
 import org.maplibre.compose.expressions.dsl.em
 import org.maplibre.compose.expressions.dsl.eq
 import org.maplibre.compose.expressions.dsl.feature
@@ -3410,6 +3413,16 @@ class MainActivity : ComponentActivity() {
                             WildfireMapLayers(darkMode = isDark)
                             FloodAlertLayers(darkMode = isDark)
 
+                            // Only journey-subset features carry this flag; other
+                            // context shape producers keep their original opacity.
+                            fun contextShapeOpacity(normal: Float) = switch(
+                                conditions = arrayOf(condition(
+                                    coalesce(get("journey_outside").cast<BooleanValue>(), const(false)),
+                                    const(normal * 0.25f)
+                                )),
+                                fallback = const(normal)
+                            )
+
                             // --- Detour Line ---
                             LineLayer(
                                 id = "contextlinebackingdetour",
@@ -3423,7 +3436,7 @@ class MainActivity : ComponentActivity() {
                                         7.0 to const(3.dp),
                                         14.0 to const(6.dp)
                                     ),
-                                opacity = const(0.5f),
+                                opacity = contextShapeOpacity(0.5f),
                                 minZoom = 3f
                             )
                             LineLayer(
@@ -3439,7 +3452,7 @@ class MainActivity : ComponentActivity() {
                                         14.0 to const(5.dp)
                                     ),
                                 dasharray = const(listOf(1f, 2f)),
-                                opacity = const(0.9f),
+                                opacity = contextShapeOpacity(0.9f),
                                 minZoom = 3f
                             )
 
@@ -3458,7 +3471,7 @@ class MainActivity : ComponentActivity() {
                                         7.0 to const(4.dp),
                                         14.0 to const(8.dp)
                                     ),
-                                opacity = const(0.9f),
+                                opacity = contextShapeOpacity(0.9f),
                                 minZoom = 3f
                             )
                             LineLayer(
@@ -3473,6 +3486,7 @@ class MainActivity : ComponentActivity() {
                                         7.0 to const(3.5.dp),
                                         14.0 to const(6.dp)
                                     ),
+                                opacity = contextShapeOpacity(1f),
                                 minZoom = 3f
                             )
 
