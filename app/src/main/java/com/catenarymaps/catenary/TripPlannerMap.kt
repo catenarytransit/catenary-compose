@@ -1,6 +1,7 @@
 package com.catenarymaps.catenary
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -16,15 +17,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
-import org.maplibre.compose.expressions.dsl.Feature.get
 import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.em
 import org.maplibre.compose.expressions.dsl.nil
-import org.maplibre.compose.expressions.value.ColorValue
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.sources.GeoJsonSource
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
@@ -56,14 +54,14 @@ internal fun AllLayerSettings.forJourneyDetailsMap(): AllLayerSettings {
 @Composable
 fun TripPlannerMap(
     planner: TripPlannerViewModel,
-    layerSettings: AllLayerSettings,
-    usUnits: Boolean
+    contextSource: MutableState<GeoJsonSource>,
+    vehicleLocations: Map<String, Map<String, Map<Int, Map<Int, Map<String, VehiclePosition>>>>>
 ) {
     // Details should never show the other journey alternatives.
     planner.selectedJourney?.let { journey ->
         key(journey.identity()) {
             JourneyMapLines(journey)
-            JourneyMapVehicles(journey, layerSettings, usUnits)
+            JourneyMapVehicles(journey, contextSource, vehicleLocations)
         }
     }
 
@@ -114,8 +112,8 @@ private data class JourneyVehicleCandidate(
 @Composable
 private fun JourneyMapVehicles(
     journey: DirectionsItinerary,
-    layerSettings: AllLayerSettings,
-    usUnits: Boolean
+    contextSource: MutableState<GeoJsonSource>,
+    vehicleLocations: Map<String, Map<String, Map<Int, Map<Int, Map<String, VehiclePosition>>>>>
 ) {
     val tripIdentities = journey.ramondaTrips()
     DisposableEffect(tripIdentities) {
@@ -126,18 +124,44 @@ private fun JourneyMapVehicles(
     val snapshots by RamondaWebSocket.tripSnapshots.collectAsState()
     val candidates = tripIdentities.mapNotNull { identity ->
         val trip = snapshots[identity]?.initial ?: return@mapNotNull null
-        val label = (trip.vehicle?.label ?: trip.vehicle?.id)
-            ?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+        if (trip.is_cancelled || trip.deleted) return@mapNotNull null
+        val label = trip.vehicle?.label?.takeIf(String::isNotBlank)
+            ?: trip.vehicle?.id?.takeIf(String::isNotBlank) ?: return@mapNotNull null
         JourneyVehicleCandidate(identity, trip, label)
     }
 
     var features by remember { mutableStateOf(emptyList<Feature<Point, JsonObject>>()) }
-    val empty =
-        remember { GeoJsonData.Features(FeatureCollection(emptyList<Feature<Point, JsonObject>>())) }
-    val source = rememberGeoJsonSource(empty)
-    LaunchedEffect(features) { source.setData(GeoJsonData.Features(FeatureCollection(features))) }
-    DisposableEffect(source) {
-        onDispose { source.setData(empty) }
+    // Spruce can identify the exact trip even when Ramonda has no vehicle label.
+    // Never expose unrelated vehicles or use a route-only match.
+    val fallbackFeatures = remember(journey, vehicleLocations, snapshots) {
+        journey.legs.filterNot { it.street || it.cancelled }.mapNotNull { leg ->
+            val identity = leg.ramondaIdentity() ?: return@mapNotNull null
+            val trip = snapshots[identity]?.initial
+            if (trip?.is_cancelled == true || trip?.deleted == true) return@mapNotNull null
+            val match = vehicleLocations.values.asSequence()
+                .mapNotNull { it[identity.chateau] }
+                .flatMap { it.values.asSequence() }
+                .flatMap { it.values.asSequence() }
+                .flatMap { it.entries.asSequence() }
+                .filter { it.value.matchesSelectedJourneyTrip(identity) }
+                .maxByOrNull { it.value.timestamp ?: Long.MIN_VALUE }
+                ?: return@mapNotNull null
+            vehicleContextFeatureFromRouteVehicle(
+                identity.chateau, leg.routeId ?: match.value.trip?.route_id.orEmpty(),
+                trip?.color ?: leg.routeColor, trip?.text_color ?: leg.routeTextColor,
+                trip?.route_short_name ?: leg.routeShortName,
+                trip?.route_long_name ?: leg.routeLongName, match.key, match.value
+            )
+        }
+    }
+    LaunchedEffect(features, fallbackFeatures, contextSource.value) {
+        val combined = (features + fallbackFeatures).distinctBy {
+            it.properties?.get("chateau") to it.properties?.get("trip_id")
+        }
+        setVehicleContextSource(contextSource, combined)
+    }
+    DisposableEffect(contextSource.value) {
+        onDispose { setVehicleContextSource(contextSource, emptyList()) }
     }
 
     // LaunchedEffect is cancelled whenever the journey/map disappears or the
@@ -176,16 +200,4 @@ private fun JourneyMapVehicles(
         }
     }
 
-    CircleLayer(
-        id = "directions-selected-vehicles", source = source,
-        radius = const(9.dp), color = get("color").cast<ColorValue>(),
-        strokeColor = const(Color.White), strokeWidth = const(2.dp)
-    )
-    SymbolLayer(
-        id = "directions-selected-vehicle-labels", source = source,
-        textField = contextVehicleLabelExpression(layerSettings, usUnits),
-        textFont = const(listOf("Arimo-SemiBold")),
-        textSize = const(0.75f).em, textColor = const(Color.White),
-        textHaloColor = const(Color.Black), textHaloWidth = const(1.dp)
-    )
 }

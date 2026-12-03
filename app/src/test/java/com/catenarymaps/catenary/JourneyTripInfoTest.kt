@@ -5,6 +5,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
+import org.maplibre.spatialk.geojson.Position
 
 class JourneyTripInfoTest {
     private val departure = Instant.parse("2026-11-14T09:20:00Z").epochSecond
@@ -104,5 +105,45 @@ class JourneyTripInfoTest {
         val olderTrip =
             Json.decodeFromString<CatenaryStackEnum.SingleTrip>("""{"chateau_id":"test","trip_id":"trip","route_id":null,"start_time":null,"start_date":null,"vehicle_id":null,"route_type":3}""")
         assertNull(olderTrip.journeySegment)
+    }
+    @Test
+    fun shapeHighlightsOnlyBoardingToAlightingIncludingInterpolatedBoundaries() {
+        val shape = listOf(Position(0.0, 0.0), Position(0.01, 0.0), Position(0.02, 0.0))
+        val stops = listOf(Position(0.0, 0.0), Position(0.005, 0.0), Position(0.015, 0.0), Position(0.02, 0.0))
+        val parts = journeyShapeSections(shape, stops, JourneyTripRange(1, 2))
+        assertEquals(listOf(true, true, false), parts.map { it.outsideJourney })
+        val active = parts.last().coordinates
+        assertEquals(3, active.size)
+        assertEquals(0.005, active.first().longitude, 1e-9)
+        assertEquals(0.01, active[1].longitude, 1e-9)
+        assertEquals(0.015, active.last().longitude, 1e-9)
+        assertEquals(parts[0].coordinates.last(), active.first())
+        assertEquals(parts[1].coordinates.first(), active.last())
+    }
+
+    @Test
+    fun repeatedStopCoordinatesFollowTripOrder() {
+        val a = Position(0.0, 0.0)
+        val b = Position(0.01, 0.0)
+        val c = Position(0.01, 0.01)
+        val d = Position(-0.01, 0.0)
+        val shape = listOf(a, b, c, a, d)
+        val parts = journeyShapeSections(shape, shape, JourneyTripRange(3, 4))
+        assertEquals(listOf(true, false), parts.map { it.outsideJourney })
+        assertEquals(a.longitude, parts.last().coordinates.first().longitude, 1e-9)
+        assertEquals(d.longitude, parts.last().coordinates.last().longitude, 1e-9)
+        assertEquals(2, parts.last().coordinates.size)
+    }
+
+    @Test
+    fun ordinaryOrUnresolvedTripKeepsOriginalShape() {
+        val shape = listOf(Position(0.0, 0.0), Position(0.01, 0.0))
+        val expected = listOf(JourneyShapeSection(shape, false))
+        assertEquals(expected, journeyShapeSections(shape, shape, null))
+        assertEquals(expected, journeyShapeSections(shape, shape, JourneyTripRange(0, 2)))
+        assertEquals(expected, journeyShapeSections(
+            shape, listOf(shape.first(), Position(1.0, 1.0)), JourneyTripRange(0, 1)
+        ))
+        assertEquals(expected, journeyShapeSections(shape, shape, JourneyTripRange(0, 1)))
     }
 }
