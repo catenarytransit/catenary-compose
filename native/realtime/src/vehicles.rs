@@ -1,14 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use crate::presentation::{self as ui, Props};
 
 const CATEGORIES: [&str; 5] = ["bus","coach","metro","rail","other"];
 type Tile = BTreeMap<String, Vehicle>;
 type Tiles = BTreeMap<(u32,u32),Tile>;
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct Position { latitude: f64, longitude: f64, bearing: Option<f64>, speed: Option<f64> }
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct Vehicle {
     position: Option<Position>, vehicle: Option<Value>, trip: Option<Value>,
     route_type: i16, timestamp: Option<u64>, occupancy_status: Option<u8>,
@@ -94,6 +94,45 @@ impl Vehicles {
             }
         }}
         unique
+    }
+
+
+    /// Match the selected journey's exact trip and supplied run identity. As in
+    /// the former Kotlin fallback, choose the newest valid position across categories.
+    /// Only the matched vehicle records cross JNI, in the same order as the requests.
+    pub fn selected_journey_vehicles(&self, identities: Value) -> Result<Value, String> {
+        #[derive(Deserialize)]
+        struct Identity {
+            chateau: String,
+            trip_id: String,
+            route_id: Option<String>,
+            start_date: Option<String>,
+            start_time: Option<String>,
+        }
+        let identities: Vec<Identity> = serde_json::from_value(identities)
+            .map_err(|e| e.to_string())?;
+        let matches: Vec<Value> = identities.iter().map(|identity| {
+            let mut best: Option<(&str, &Vehicle)> = None;
+            for ((_, chateau), group) in &self.groups {
+                if chateau != &identity.chateau { continue; }
+                for tile in group.tiles.values() {
+                    for (key, vehicle) in tile {
+                        let (Some(trip), Some(pos)) = (&vehicle.trip, &vehicle.position) else { continue; };
+                        if trip["trip_id"].as_str() != Some(identity.trip_id.as_str()) ||
+                            identity.route_id.as_deref().is_some_and(|v| trip["route_id"].as_str() != Some(v)) ||
+                            identity.start_date.as_deref().is_some_and(|v| trip["start_date"].as_str() != Some(v)) ||
+                            identity.start_time.as_deref().is_some_and(|v| trip["start_time"].as_str() != Some(v)) ||
+                            !pos.latitude.is_finite() || !pos.longitude.is_finite() ||
+                            pos.latitude.abs() > 90. || pos.longitude.abs() > 180. { continue; }
+                        if best.is_none_or(|(_, old)| vehicle.timestamp > old.timestamp) {
+                            best = Some((key.as_str(), vehicle));
+                        }
+                    }
+                }
+            }
+            best.map(|(key, vehicle)| json!({"key": key, "vehicle": vehicle})).unwrap_or(Value::Null)
+        }).collect();
+        Ok(json!(matches))
     }
 
     pub fn route_demands(&self,cache:&Value)->Value {

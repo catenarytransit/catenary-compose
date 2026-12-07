@@ -39,7 +39,10 @@ jobs:
       - run: cargo install cargo-ndk --locked
       - name: Check legacy compileJava task resolves without ambiguity
         run: chmod +x gradlew && ./gradlew :app:compileJava --dry-run
-      - run: chmod +x gradlew && ./gradlew :app:buildRustRealtime :app:assembleDebug :app:testDebugUnitTest --stacktrace
+      - name: Build debug and compile release with configuration cache
+        run: chmod +x gradlew && ./gradlew :app:buildRustRealtime :app:assembleDebug :app:compileReleaseKotlin :app:testDebugUnitTest --configuration-cache --configuration-cache-problems=fail --stacktrace
+      - name: Verify configuration-cache reuse
+        run: ./gradlew :app:buildRustRealtime :app:assembleDebug :app:compileReleaseKotlin :app:testDebugUnitTest --configuration-cache --configuration-cache-problems=fail --stacktrace
       - name: Verify JNI libraries packaged
         run: |
           apk=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)

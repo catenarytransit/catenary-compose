@@ -12,8 +12,12 @@ val local = Properties().also { props ->
 val sdk = providers.environmentVariable("ANDROID_HOME")
     .orElse(providers.environmentVariable("ANDROID_SDK_ROOT"))
     .orElse(providers.provider { local.getProperty("sdk.dir") ?: "" })
-val ndk = providers.provider { file(sdk.get()).resolve("ndk").resolve(ndkVersion) }
-val cargo = providers.environmentVariable("CARGO").orElse("cargo")
+// Resolve script/project-backed values during configuration. The Exec task stores
+// only concrete paths and arguments; no execution-time closure captures the script.
+val ndk = file(sdk.get()).resolve("ndk").resolve(ndkVersion)
+val cargo = providers.environmentVariable("CARGO").orElse("cargo").get()
+val outputDirectory = output.get().asFile
+val targetDirectory = rustTarget.get().asFile
 
 val buildRustRealtime = tasks.register<Exec>("buildRustRealtime") {
     group = "build"
@@ -24,16 +28,13 @@ val buildRustRealtime = tasks.register<Exec>("buildRustRealtime") {
     inputs.property("androidApi", 27)
     outputs.dir(output)
     workingDir(crate.asFile)
-    doFirst {
-        check(ndk.get().isDirectory) {
-            "Install Android NDK $ndkVersion using SDK Manager or sdkmanager."
-        }
-        environment("ANDROID_NDK_HOME", ndk.get().absolutePath)
-        environment("CARGO_TARGET_DIR", rustTarget.get().asFile.absolutePath)
-        commandLine(cargo.get(), "ndk", "-t", "arm64-v8a", "-t", "armeabi-v7a",
-            "-t", "x86_64", "-t", "x86", "-p", "27", "-o", output.get().asFile.absolutePath,
-            "build", "--release")
-    }
+    inputs.property("ndkPath", ndk.absolutePath)
+    inputs.property("cargoExecutable", cargo)
+    environment("ANDROID_NDK_HOME", ndk.absolutePath)
+    environment("CARGO_TARGET_DIR", targetDirectory.absolutePath)
+    commandLine(cargo, "ndk", "-t", "arm64-v8a", "-t", "armeabi-v7a",
+        "-t", "x86_64", "-t", "x86", "-p", "27", "-o", outputDirectory.absolutePath,
+        "build", "--release")
 }
 
 // Both APK and AAB packaging consume the generated jniLibs directory.

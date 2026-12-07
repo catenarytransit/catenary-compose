@@ -55,13 +55,13 @@ internal fun AllLayerSettings.forJourneyDetailsMap(): AllLayerSettings {
 fun TripPlannerMap(
     planner: TripPlannerViewModel,
     contextSource: MutableState<GeoJsonSource>,
-    vehicleLocations: Map<String, Map<String, Map<Int, Map<Int, Map<String, VehiclePosition>>>>>
+    mapRevision: Long
 ) {
     // Details should never show the other journey alternatives.
     planner.selectedJourney?.let { journey ->
         key(journey.identity()) {
             JourneyMapLines(journey)
-            JourneyMapVehicles(journey, contextSource, vehicleLocations)
+            JourneyMapVehicles(journey, contextSource, mapRevision)
         }
     }
 
@@ -113,7 +113,7 @@ private data class JourneyVehicleCandidate(
 private fun JourneyMapVehicles(
     journey: DirectionsItinerary,
     contextSource: MutableState<GeoJsonSource>,
-    vehicleLocations: Map<String, Map<String, Map<Int, Map<Int, Map<String, VehiclePosition>>>>>
+    mapRevision: Long
 ) {
     val tripIdentities = journey.ramondaTrips()
     DisposableEffect(tripIdentities) {
@@ -133,26 +133,35 @@ private fun JourneyMapVehicles(
     var features by remember { mutableStateOf(emptyList<Feature<Point, JsonObject>>()) }
     // Spruce can identify the exact trip even when Ramonda has no vehicle label.
     // Never expose unrelated vehicles or use a route-only match.
-    val fallbackFeatures = remember(journey, vehicleLocations, snapshots) {
-        journey.legs.filterNot { it.street || it.cancelled }.mapNotNull { leg ->
+    var fallbackFeatures by remember { mutableStateOf(emptyList<Feature<Point, JsonObject>>()) }
+    LaunchedEffect(journey, mapRevision, snapshots) {
+        val requests = journey.legs.filterNot { it.street || it.cancelled }.mapNotNull { leg ->
             val identity = leg.ramondaIdentity() ?: return@mapNotNull null
             val trip = snapshots[identity]?.initial
             if (trip?.is_cancelled == true || trip?.deleted == true) return@mapNotNull null
-            val match = vehicleLocations.values.asSequence()
-                .mapNotNull { it[identity.chateau] }
-                .flatMap { it.values.asSequence() }
-                .flatMap { it.values.asSequence() }
-                .flatMap { it.entries.asSequence() }
-                .filter { it.value.matchesSelectedJourneyTrip(identity) }
-                .maxByOrNull { it.value.timestamp ?: Long.MIN_VALUE }
-                ?: return@mapNotNull null
-            vehicleContextFeatureFromRouteVehicle(
-                identity.chateau, leg.routeId ?: match.value.trip?.route_id.orEmpty(),
-                trip?.color ?: leg.routeColor, trip?.text_color ?: leg.routeTextColor,
-                trip?.route_short_name ?: leg.routeShortName,
-                trip?.route_long_name ?: leg.routeLongName, match.key, match.value
-            )
+            Triple(leg, identity, trip)
         }
+        fallbackFeatures = if (requests.isEmpty()) emptyList() else
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                try {
+                    val matches = NativeRealtime.selectedJourneyVehicles(requests.map { it.second })
+                    requests.zip(matches).mapNotNull { (request, match) ->
+                        val (leg, identity, trip) = request
+                        match ?: return@mapNotNull null
+                        vehicleContextFeatureFromRouteVehicle(
+                            identity.chateau, leg.routeId ?: match.vehicle.trip?.route_id.orEmpty(),
+                            trip?.color ?: leg.routeColor, trip?.text_color ?: leg.routeTextColor,
+                            trip?.route_short_name ?: leg.routeShortName,
+                            trip?.route_long_name ?: leg.routeLongName, match.key, match.vehicle
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.e("TripPlannerMap", "Native journey vehicle lookup failed", e)
+                    emptyList()
+                }
+            }
     }
     LaunchedEffect(features, fallbackFeatures, contextSource.value) {
         val combined = (features + fallbackFeatures).distinctBy {

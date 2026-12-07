@@ -51,6 +51,7 @@ impl Engine {
             }
             "render_vehicles" => Ok(self.vehicles.render(&data)),
             "route_demands" => Ok(self.vehicles.route_demands(&data)),
+            "selected_journey_vehicles" => self.vehicles.selected_journey_vehicles(data),
             "render_trajectories" => Ok(self.trajectories.render(now)),
             _ => Err(format!("unknown realtime operation: {op}")),
         }
@@ -112,6 +113,18 @@ mod backend_contract {
         assert_eq!(frame["bus"][0]["coordinates"],json!([-118.0,34.0]));
         assert_eq!(frame["bus"][0]["properties"]["timestamp"],1796659200u64);
         assert_eq!(frame["bus"][0]["properties"]["delay_label"],"-1m");
+        let selected = json!([
+            {"chateau":"test","trip_id":"trip","route_id":"r","start_date":"20261207"},
+            {"chateau":"test","trip_id":"trip","route_id":"r","start_date":"20261206"},
+            {"chateau":"other","trip_id":"trip"},
+            {"chateau":"test","trip_id":"another"}
+        ]);
+        let matches = engine.call("selected_journey_vehicles", &selected.to_string(), 1000).unwrap();
+        assert_eq!(matches[0]["key"], "vehicle-1");
+        assert_eq!(matches[0]["vehicle"]["position"]["latitude"], 34.0);
+        assert!(matches[1].is_null());
+        assert!(matches[2].is_null());
+        assert!(matches[3].is_null());
         engine.call("trajectory_subscription",r#"{"bbox":[-120.0,30.0,-110.0,40.0],"zoom":10,"modes":["rail"],"client_reference":"trajectories_layer"}"#,1000).unwrap();
         let message=json!({"type":"buffer","timestamp":1000,"client_reference":"trajectories_layer","chateau":"test","chunk_index":0,"total_chunks":1,"content":[{
             "source":"test","timestamp":1000,"client_reference":"trajectories_layer","content":{

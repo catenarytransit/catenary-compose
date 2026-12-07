@@ -1,6 +1,7 @@
 package com.catenarymaps.catenary
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.Point
@@ -23,6 +24,13 @@ internal object NativeRealtime {
                     properties = point.properties)
             }
         }
+
+    // One batched lookup returns only the selected trip's vehicles, never the tile store.
+    fun selectedJourneyVehicles(identities: List<RamondaTripIdentity>): List<JourneyVehicleMatch?> =
+        json.decodeFromString(call("selected_journey_vehicles", json.encodeToString(identities)))
+
+    @Serializable
+    data class JourneyVehicleMatch(val key: String, val vehicle: VehiclePosition)
 
     @Serializable
     private data class NativePoint(val id: String, val coordinates: List<Double>, val properties: JsonObject)

@@ -3690,7 +3690,7 @@ class MainActivity : ComponentActivity() {
                             // Fixed pin tied to the active map selection; no drag hitbox.
                             SelectedLocationPinLayers(pin = selectedLocationPin)
                             if (directionsVisible || activeJourneyVisible) {
-                                if (journeyMapVisible) TripPlannerMap(journeyMapPlanner, majorDotsSource, locationsV2)
+                                if (journeyMapVisible) TripPlannerMap(journeyMapPlanner, majorDotsSource, mapRevision)
                                 if (journeyMapVisible || (directionsVisible && tripPlanner.mapPicking != null)) {
                                     TripPlannerEndpoints(journeyMapPlanner)
                                 }
