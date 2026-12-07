@@ -158,9 +158,6 @@ fun sendMapUpdate(
             categoriesToRequest.add("other")
         }
 
-        if (categoriesToRequest.isEmpty()) {
-            return@launch
-        }
 
         val boundsInput = boundsInputCalculate(camera)
 
