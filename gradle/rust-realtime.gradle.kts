@@ -39,3 +39,12 @@ val buildRustRealtime = tasks.register<Exec>("buildRustRealtime") {
 // Both APK and AAB packaging consume the generated jniLibs directory.
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }
     .configureEach { dependsOn(buildRustRealtime) }
+
+// Some JVM-oriented IDE actions request :app:compileJava. Android has no
+// unqualified Java compilation task, so provide an explicit debug-only alias.
+// APK builds must still use assembleDebug / assembleRelease (including JNI).
+tasks.register("compileJava") {
+    group = "build"
+    description = "Compatibility alias for Android debug Java compilation; use assembleDebug to build an APK."
+    dependsOn("compileDebugJavaWithJavac")
+}

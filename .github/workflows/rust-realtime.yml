@@ -37,6 +37,8 @@ jobs:
       - uses: android-actions/setup-android@v3
       - run: sdkmanager "ndk;28.2.13676358"
       - run: cargo install cargo-ndk --locked
+      - name: Check legacy compileJava task resolves without ambiguity
+        run: chmod +x gradlew && ./gradlew :app:compileJava --dry-run
       - run: chmod +x gradlew && ./gradlew :app:buildRustRealtime :app:assembleDebug :app:testDebugUnitTest --stacktrace
       - name: Verify JNI libraries packaged
         run: |
