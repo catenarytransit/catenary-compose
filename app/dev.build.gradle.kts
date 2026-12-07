@@ -15,6 +15,8 @@ plugins {
 
 android {
     namespace = "com.catenarymaps.catenary"
+    ndkVersion = "28.2.13676358"
+    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/rustJniLibs"))
     compileSdk = 36
 
     androidResources {
@@ -127,3 +129,6 @@ dependencies {
 //     composeInstrumentation = InstrumentationMode.AUTO
 // }
 
+
+// Compile and package the Rust cdylib for every Android ABI.
+apply(from = rootProject.file("gradle/rust-realtime.gradle.kts"))
