@@ -16,7 +16,9 @@ plugins {
 android {
     namespace = "com.catenarymaps.catenary"
     ndkVersion = "28.2.13676358"
-    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/rustJniLibs"))
+    sourceSets.getByName("main").jniLibs.directories.add(
+        layout.buildDirectory.dir("generated/rustJniLibs").get().asFile.absolutePath
+    )
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
