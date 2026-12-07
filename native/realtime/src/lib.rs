@@ -87,3 +87,43 @@ pub extern "system" fn Java_com_catenarymaps_catenary_NativeRealtime_nativeCall(
         }
     }
 }
+
+// Contract fixture based on catenary-backend Spruce ServerMessage, AspenisedVehiclePositionOutput,
+// CatenaryRtVehiclePosition, and Pasque TrajectoryWrapper. Unknown backend fields are ignored.
+#[cfg(test)]
+mod backend_contract {
+    use super::*;
+    #[test]
+    fn spruce_top_level_map_and_pasques_buffer() {
+        let mut engine=Engine::default();
+        engine.call("map_subscription",r#"{"categories":["bus"],"bounds_input":{"level12":{"min_x":0,"max_x":4095,"min_y":0,"max_y":4095}}}"#,1000).unwrap();
+        let message=json!({"type":"map_update","chateaus":{"test":{"categories":{"bus":{
+            "vehicle_positions":{"123":{"456":{"vehicle-1":{
+                "trip":{"trip_id":"trip","route_id":"r","direction_id":0,"schedule_relationship":0,"start_date":"20261207","delay":-90},
+                "vehicle":{"id":"v","label":"123","license_plate":null,"wheelchair_accessible":1},
+                "position":{"latitude":34.0,"longitude":-118.0,"bearing":90.0,"speed":10.0,"odometer":null},
+                "timestamp":1796659200u64,"route_type":3,"current_stop_sequence":1,"current_status":2,
+                "congestion_level":null,"occupancy_status":2,"occupancy_percentage":50
+            }}}},
+            "last_updated_time_ms":1796659200000u64,"replaces_all":true,"z_level":12,"list_of_agency_ids":["a"]
+        },"metro":null,"rail":null,"coach":null,"other":null}}}});
+        assert_eq!(engine.call("ingest",&message.to_string(),1000).unwrap()["changed"],true);
+        let frame=engine.call("render_vehicles","{}",1000).unwrap();
+        assert_eq!(frame["bus"][0]["coordinates"],json!([-118.0,34.0]));
+        assert_eq!(frame["bus"][0]["properties"]["timestamp"],1796659200u64);
+        assert_eq!(frame["bus"][0]["properties"]["delay_label"],"-1m");
+        engine.call("trajectory_subscription",r#"{"bbox":[-120.0,30.0,-110.0,40.0],"zoom":10,"modes":["rail"],"client_reference":"trajectories_layer"}"#,1000).unwrap();
+        let message=json!({"type":"buffer","timestamp":1000,"client_reference":"trajectories_layer","chateau":"test","chunk_index":0,"total_chunks":1,"content":[{
+            "source":"test","timestamp":1000,"client_reference":"trajectories_layer","content":{
+                "unique_trip_id":"test_trip","chateau_id":"test","trip_id":"trip","route_id":"r","start_time":null,"start_date":"20261207",
+                "display_name":"R","mode":"rail","color":null,"text_color":null,"route_short_name":"R","route_long_name":null,"trip_short_name":null,
+                "route_type":2,"distance":1000.0,"real_time":true,"segments":[{"from_stop_index":0,"to_stop_index":1,"coordinates":[[-118.0,34.0],[-117.0,34.0]]}],
+                "stops":[{"name":"A","stop_id":"a","lat":34.0,"lon":-118.0,"track":null,"modes":["rail"],"arrival":"1970-01-01T00:00:01Z","departure":"1970-01-01T00:00:01Z"},
+                {"name":"B","stop_id":"b","lat":34.0,"lon":-117.0,"track":null,"modes":["rail"],"arrival":"1970-01-01T00:01:01Z","departure":"1970-01-01T00:01:01Z"}]
+            }
+        }]});
+        engine.call("ingest",&message.to_string(),1000).unwrap();
+        let frame=engine.call("render_trajectories","{}",31000).unwrap();
+        assert_eq!(frame["rail"][0]["coordinates"],json!([-117.5,34.0]));
+    }
+}

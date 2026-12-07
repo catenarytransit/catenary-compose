@@ -94,8 +94,8 @@ impl Trajectory {
             (b[0]>b[2] || a[2]-a[0]>180. || (a[0]<=b[2] && a[2]>=b[0]))
     }
 }
-struct Snapshot {stamp:i64,received:i64,trips:BTreeMap<String,Trajectory>}
-struct Pending {stamp:i64,received:i64,total:usize,chunks:BTreeMap<usize,Vec<Trajectory>>}
+struct Snapshot {stamp:u64,received:i64,trips:BTreeMap<String,Trajectory>}
+struct Pending {stamp:u64,received:i64,total:usize,chunks:BTreeMap<usize,Vec<Trajectory>>}
 #[derive(Default)]
 pub struct Trajectories {
     subscription:Option<Subscription>,
@@ -122,7 +122,7 @@ impl Trajectories {
         let Some(sub)=&self.subscription else{return};
         if msg["client_reference"].as_str().is_some_and(|s|s!="trajectories_layer") {return}
         let Some(chateau)=msg["chateau"].as_str() else{return};
-        let Some(stamp)=msg["timestamp"].as_i64() else{return};
+        let Some(stamp)=msg["timestamp"].as_u64() else{return};
         let Some(total)=msg["total_chunks"].as_u64().and_then(|n|usize::try_from(n).ok()) else{return};
         let Some(index)=msg["chunk_index"].as_u64().and_then(|n|usize::try_from(n).ok()) else{return};
         if total>MAX_CHUNKS || (total==0 && index!=0) || (total>0 && index>=total) {return}
@@ -171,7 +171,7 @@ mod tests {
         assert_eq!(p.at(1.),[1.,3.]);
         assert_eq!(Path::new(vec![[2.,3.],[2.,3.]]).unwrap().at(0.5),[2.,3.]);
     }
-    fn chunk(stamp:i64,index:usize,total:usize,id:&str)->Value {
+    fn chunk(stamp:u64,index:usize,total:usize,id:&str)->Value {
         json!({"chateau":"a","timestamp":stamp,"chunk_index":index,"total_chunks":total,
             "content":[{"content":{"trip_id":id,"mode":"rail","stops":[{"departure":"1970-01-01T00:00:01Z"},{"arrival":"1970-01-01T00:01:01Z"}],
             "segments":[{"coordinates":[[0.,0.],[1.,0.]]}]}}]})

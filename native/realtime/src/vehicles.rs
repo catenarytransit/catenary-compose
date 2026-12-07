@@ -5,39 +5,39 @@ use crate::presentation::{self as ui, Props};
 
 const CATEGORIES: [&str; 5] = ["bus","coach","metro","rail","other"];
 type Tile = BTreeMap<String, Vehicle>;
-type Tiles = BTreeMap<(i32,i32),Tile>;
+type Tiles = BTreeMap<(u32,u32),Tile>;
 #[derive(Debug, Deserialize)]
 struct Position { latitude: f64, longitude: f64, bearing: Option<f64>, speed: Option<f64> }
 #[derive(Debug, Deserialize)]
 struct Vehicle {
     position: Option<Position>, vehicle: Option<Value>, trip: Option<Value>,
-    route_type: i32, timestamp: Option<i64>, occupancy_status: Option<i64>,
+    route_type: i16, timestamp: Option<u64>, occupancy_status: Option<u8>,
 }
 impl Vehicle {
     fn route(&self) -> Option<&str> { self.trip.as_ref()?.get("route_id")?.as_str() }
 }
 #[derive(Deserialize)]
 struct Payload {
-    vehicle_positions: Option<BTreeMap<i32,BTreeMap<i32,Tile>>>,
-    last_updated_time_ms: i64, replaces_all: bool, z_level: u8,
+    vehicle_positions: Option<BTreeMap<String,BTreeMap<String,Tile>>>,
+    last_updated_time_ms: u64, replaces_all: bool, z_level: u8,
     list_of_agency_ids: Option<Vec<String>>,
 }
 #[derive(Deserialize)]
-struct Bounds { min_x:i32,max_x:i32,min_y:i32,max_y:i32 }
+struct Bounds { min_x:u32,max_x:u32,min_y:u32,max_y:u32 }
 impl Bounds {
-    fn contains(&self,x:i32,y:i32)->bool {
+    fn contains(&self,x:u32,y:u32)->bool {
         (self.min_x..=self.max_x).contains(&x) && (self.min_y..=self.max_y).contains(&y)
     }
 }
 #[derive(Deserialize)]
 struct Subscription { categories: BTreeSet<String>, bounds_input:BTreeMap<String,Bounds> }
 impl Subscription {
-    fn allows(&self, category:&str, z:u8, x:i32,y:i32)->bool {
+    fn allows(&self, category:&str, z:u8, x:u32,y:u32)->bool {
         self.categories.contains(category) &&
             self.bounds_input.get(&format!("level{z}")).is_some_and(|b| b.contains(x,y))
     }
 }
-struct Group { stamp:i64, zoom:u8, agencies:BTreeSet<String>, tiles:Tiles }
+struct Group { stamp:u64, zoom:u8, agencies:BTreeSet<String>, tiles:Tiles }
 #[derive(Default)]
 pub struct Vehicles {
     groups:BTreeMap<(String,String),Group>,
@@ -64,7 +64,7 @@ impl Vehicles {
                 let Ok(payload)=serde_json::from_value::<Payload>(value.clone()) else {continue};
                 let key=(cat.clone(),chateau.clone());
                 let g=self.groups.entry(key.clone()).or_insert_with(||Group{
-                    stamp:i64::MIN,zoom:payload.z_level,agencies:Default::default(),tiles:Default::default()
+                    stamp:0,zoom:payload.z_level,agencies:Default::default(),tiles:Default::default()
                 });
                 if payload.last_updated_time_ms<g.stamp {continue}
                 if payload.replaces_all || g.zoom!=payload.z_level {g.tiles.clear();}
@@ -73,6 +73,7 @@ impl Vehicles {
                 if let Some(agencies)=payload.list_of_agency_ids {g.agencies=agencies.into_iter().collect();}
                 if let Some(tiles)=payload.vehicle_positions {
                     for (x,ys) in tiles {for (y,vehicles) in ys {
+                        let (Ok(x),Ok(y))=(x.parse::<u32>(),y.parse::<u32>()) else {continue};
                         if !sub.allows(cat,g.zoom,x,y) {continue}
                         if vehicles.is_empty() {g.tiles.remove(&(x,y));}
                         else {g.tiles.insert((x,y),vehicles);}
@@ -132,7 +133,7 @@ impl Vehicles {
                 let trip_label=trip["trip_short_name"].as_str().filter(|s|!s.is_empty()).map(str::to_owned)
                     .unwrap_or_else(||trip["trip_id"].as_str().unwrap_or("").split('_').nth(1).unwrap_or("").chars().filter(char::is_ascii_digit).collect());
                 let speed=pos.speed.filter(|s|s.is_finite()).map(|s| {
-                    let n=format!("{:.1}",s*if us {2.23694} else {3.6});
+                    let n=format!("{:.1}",f64::from(s as f32)*if us {2.23694} else {3.6});
                     let n=n.replace('.',decimal);
                     let n:String=n.chars().map(|c| if c.is_ascii_digit() {char::from_u32(zero as u32+c as u32-'0' as u32).unwrap_or(c)}else{c}).collect();
                     format!("{n} {}",if us {"mph"}else{"km/h"})
@@ -148,7 +149,7 @@ impl Vehicles {
                     "speed":speed,"color":color,"chateau":chateau,"route_type":v.route_type,
                     "tripIdLabel":trip_label,"has_bearing":pos.bearing.is_some(),"maptag":tag,
                     "headsign":headsign,"rtid":id,"text_color":text_color,
-                    "crowd_symbol":ui::occupancy(v.occupancy_status),"delay_label":delay_label,"id":fid,
+                    "crowd_symbol":ui::occupancy(v.occupancy_status.map(i64::from)),"delay_label":delay_label,"id":fid,
                 })).expect("object");
                 if dark {ui::put(&mut p,"contrastdarkmode",colors.0.clone());ui::put(&mut p,"contrastdarkmodebearing",colors.1.clone());}
                 else {ui::put(&mut p,"contrastlightmode",colors.2.clone());}
@@ -169,14 +170,14 @@ impl Vehicles {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn subscribe(v:&mut Vehicles,cats:Value,max:i32) {
+    fn subscribe(v:&mut Vehicles,cats:Value,max:u32) {
         v.subscribe(json!({"categories":cats,"bounds_input":{"level12":{"min_x":0,"max_x":max,"min_y":0,"max_y":max}}})).unwrap();
     }
-    fn update(v:&mut Vehicles,positions:Value,replace:bool,stamp:i64) {
+    fn update(v:&mut Vehicles,positions:Value,replace:bool,stamp:u64) {
         assert!(v.ingest(json!({"a":{"categories":{"bus":{"vehicle_positions":positions,
             "last_updated_time_ms":stamp,"replaces_all":replace,"z_level":12,"list_of_agency_ids":["agency"]}}}})));
     }
-    fn vehicle(t:i64)->Value {json!({"route_type":3,"timestamp":t,"position":{"latitude":1.,"longitude":2.},"trip":{"route_id":"r"}})}
+    fn vehicle(t:u64)->Value {json!({"route_type":3,"timestamp":t,"position":{"latitude":1.,"longitude":2.},"trip":{"route_id":"r"}})}
     #[test]
     fn tile_replacement_null_and_dedup() {
         let mut v=Vehicles::default();subscribe(&mut v,json!(["bus"]),10);
