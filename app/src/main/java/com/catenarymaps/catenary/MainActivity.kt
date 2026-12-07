@@ -988,22 +988,6 @@ class MainActivity : ComponentActivity() {
     var realtimeVehicleRouteCache =
         mutableStateOf<Map<String, Map<String, RouteCacheEntry>>>(emptyMap())
 
-    var routeCacheAgenciesKnown = mutableStateOf<Map<String, List<String>>>(emptyMap())
-
-    // ChateauID -> Category -> Timestamp
-    var realtimeVehicleLocationsLastUpdated =
-        mutableStateOf<Map<String, Map<String, Long>>>(emptyMap())
-
-    // category -> chateau -> x -> y -> vehicle_id -> vehicle_data
-    var realtimeVehicleLocationsStoreV2 =
-        mutableStateOf<
-                Map<String, Map<String, Map<Int, Map<Int, Map<String, VehiclePosition>>>>>>(
-            emptyMap()
-        )
-
-    // chateau -> category -> TileBounds
-    var previousTileBoundariesStore =
-        mutableStateOf<Map<String, Map<String, TileBounds>>>(emptyMap())
 
     // --- tune these as needed ---
     private val maxEntries = 8
@@ -1043,6 +1027,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         RamondaWebSocket.stopIdleConnection()
+        TrajectoryManager.resetSubscription()
+        SpruceWebSocket.stopMap()
         super.onStop()
     }
 
@@ -1172,113 +1158,6 @@ class MainActivity : ComponentActivity() {
                 fetchLocation { lat, lon ->
                     // You could trigger a recomposition by setting state again
 
-                }
-            }
-        }
-
-        suspend fun pruneStaleChateauData(bounds: BoundingBox) = withContext(Dispatchers.Default) {
-            realtimeDataMutex.withLock {
-                // Get a snapshot of the currently visible chateaus by checking vehicle bounds
-                val visibleSet = mutableSetOf<String>()
-                val latMargin = 0.05
-                val lonMargin = 0.05
-                val minLat = bounds.south - latMargin
-                val maxLat = bounds.north + latMargin
-                val minLon = bounds.west - lonMargin
-                val maxLon = bounds.east + lonMargin
-
-                val currentLocationsV2 = realtimeVehicleLocationsStoreV2.value
-                currentLocationsV2.forEach { (_, chateauMap) ->
-                    chateauMap.forEach { (chateauId, xMap) ->
-                        if (!visibleSet.contains(chateauId)) {
-                            var isVisible = false
-                            xMap.values.forEach { yMap ->
-                                if (!isVisible) {
-                                    yMap.values.forEach { vehicleMap ->
-                                        if (!isVisible) {
-                                            vehicleMap.values.forEach { vehicle ->
-                                                vehicle.position?.let { pos ->
-                                                    if (pos.latitude in minLat..maxLat && pos.longitude in minLon..maxLon) {
-                                                        isVisible = true
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            if (isVisible) {
-                                visibleSet.add(chateauId)
-                            }
-                        }
-                    }
-                }
-
-                Log.d(TAG, "Pruning data. Keeping ${visibleSet.size} chateaus.")
-
-                // Prune maps keyed by ChateauID
-                val currentCache = realtimeVehicleRouteCache.value
-                val currentCacheKeys = currentCache.keys
-                if (currentCacheKeys.size != visibleSet.size ||
-                    !currentCacheKeys.containsAll(visibleSet)
-                ) {
-                    realtimeVehicleRouteCache.value =
-                        currentCache.filterKeys { it in visibleSet }.toMap()
-                }
-
-                val currentLastUpdated = realtimeVehicleLocationsLastUpdated.value
-                val currentLastUpdatedKeys = currentLastUpdated.keys
-                if (currentLastUpdatedKeys.size != visibleSet.size ||
-                    !currentLastUpdatedKeys.containsAll(visibleSet)
-                ) {
-                    realtimeVehicleLocationsLastUpdated.value =
-                        currentLastUpdated.filterKeys { it in visibleSet }.toMap()
-                }
-
-                val currentAgenciesKnown = routeCacheAgenciesKnown.value
-                val currentAgenciesKnownKeys = currentAgenciesKnown.keys
-                if (currentAgenciesKnownKeys.size != visibleSet.size ||
-                    !currentAgenciesKnownKeys.containsAll(visibleSet)
-                ) {
-                    routeCacheAgenciesKnown.value =
-                        currentAgenciesKnown.filterKeys { it in visibleSet }.toMap()
-                }
-
-                // Prune the 'realtimeVehicleLocations' map (which is keyed by Category
-                // first)
-                // Early exit if no pruning is needed at all.
-                if (currentLocationsV2.values.all { chateauMap ->
-                        chateauMap.keys.size == visibleSet.size &&
-                                chateauMap.keys.containsAll(visibleSet)
-                    }
-                ) {
-                    // All categories already have the correct set of chateaus, nothing
-                    // to do.
-                } else {
-
-                    var locationsV2Modified = false
-                    val newLocationsV2 = currentLocationsV2.toMutableMap()
-
-                    currentLocationsV2.forEach { (category, chateauMap) ->
-                        if (chateauMap.keys.any { it !in visibleSet }) {
-                            newLocationsV2[category] =
-                                chateauMap.filterKeys { it in visibleSet }.toMap()
-                            locationsV2Modified = true
-                        }
-                    }
-
-                    if (locationsV2Modified) {
-                        realtimeVehicleLocationsStoreV2.value = newLocationsV2.toMap()
-                    }
-                }
-
-                val currentTileBoundaries = previousTileBoundariesStore.value
-                val currentTileBoundariesKeys = currentTileBoundaries.keys
-                if (currentTileBoundariesKeys.size != visibleSet.size ||
-                    !currentTileBoundariesKeys.containsAll(visibleSet)
-                ) {
-                    previousTileBoundariesStore.value =
-                        currentTileBoundaries.filterKeys { it in visibleSet }.toMap()
                 }
             }
         }
@@ -1865,36 +1744,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Collect WebSocket Map Data
-                LaunchedEffect(Unit) {
-                    SpruceWebSocket.spruceMapData.collect { msg ->
-                        if (msg != null) {
-                            val boundsInput = boundsInputCalculate(camera)
-                            processRealtimeDataV2(
-                                response = msg,
-                                bounds = boundsInput,
-                                realtimeVehicleLocationsStoreV2 =
-                                    realtimeVehicleLocationsStoreV2,
-                                previousTileBoundariesStore =
-                                    previousTileBoundariesStore,
-                                realtimeVehicleLocationsLastUpdated =
-                                    realtimeVehicleLocationsLastUpdated,
-                                realtimeVehicleRouteCache =
-                                    realtimeVehicleRouteCache,
-                                routeCacheAgenciesKnown =
-                                    routeCacheAgenciesKnown,
-                                ktorClient = ktorClient
-                            )
-                        }
-                    }
-                }
-
-                LaunchedEffect(Unit) {
-                    while (true) {
-                        delay(2_000L) // 2 second prune interval
-                        val bounds = camera.projection?.queryVisibleBoundingBox()
-                        if (bounds != null) {
-                            pruneStaleChateauData(bounds)
+                LaunchedEffect(isAppInForeground) {
+                    if (isAppInForeground) {
+                        while (true) {
+                            refreshNativeRouteCache(realtimeVehicleRouteCache, ktorClient)
+                            delay(2_000L)
                         }
                     }
                 }
@@ -3188,9 +3042,8 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            LaunchedEffect(Unit) {
-                                TrajectoryManager.startTrajectoryManager(
-                                    scope = this,
+                            LaunchedEffect(isAppInForeground) {
+                                if (isAppInForeground) TrajectoryManager.startTrajectoryManager(
                                     trajBusDotsSrc = trajBusDotsSrc,
                                     trajMetroDotsSrc = trajMetroDotsSrc,
                                     trajRailDotsSrc = trajRailDotsSrc,
@@ -3767,8 +3620,7 @@ class MainActivity : ComponentActivity() {
                                 minZoom = 3f
                             )
 
-                            val locationsV2 =
-                                realtimeVehicleLocationsStoreV2.value
+                            val mapRevision by SpruceWebSocket.mapRevision.collectAsState()
                             val cache = realtimeVehicleRouteCache.value
 
                             AddLiveDots(
@@ -3776,7 +3628,7 @@ class MainActivity : ComponentActivity() {
                                 usUnits = usUnits,
                                 showZombieBuses = showZombieBuses,
                                 layerSettings = journeyMapLayerSettings,
-                                vehicleLocationsV2 = locationsV2,
+                                mapRevision = mapRevision,
                                 routeCache = cache,
                                 busDotsSrc = busDotsSrc,
                                 coachDotsSrc = coachDotsSrc,
