@@ -1,3 +1,4 @@
+import com.catenarymaps.build.BuildRustRealtime
 // import com.datadog.gradle.plugin.InstrumentationMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -131,4 +132,4 @@ dependencies {
 
 
 // Compile and package the Rust cdylib for every Android ABI.
-apply(from = rootProject.file("gradle/rust-realtime.gradle.kts"))
+BuildRustRealtime.register(project, androidComponents.sdkComponents.ndkDirectory)

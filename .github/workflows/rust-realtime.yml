@@ -1,7 +1,7 @@
 name: Rust realtime Android
 on:
   pull_request:
-    paths: ['native/realtime/**', 'app/**', 'gradle/**', '.github/workflows/rust-realtime.yml']
+    paths: ['native/realtime/**', 'app/**', 'gradle/**', 'buildSrc/**', '.github/workflows/rust-realtime.yml']
   push:
     branches: [main, 'perf/rust-realtime-map-engine']
   workflow_dispatch:

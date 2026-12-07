@@ -17,3 +17,5 @@ app/release
 .kotlin
 .idea
 /native/realtime/target/
+
+/buildSrc/build/
