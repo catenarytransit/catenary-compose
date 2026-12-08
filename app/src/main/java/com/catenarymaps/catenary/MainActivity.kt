@@ -984,9 +984,6 @@ class MainActivity : ComponentActivity() {
     private val isFetchingRealtimeData = AtomicBoolean(false)
 
     // Realtime Data State Holders
-    // ChateauID -> RouteID -> Cache
-    var realtimeVehicleRouteCache =
-        mutableStateOf<Map<String, Map<String, RouteCacheEntry>>>(emptyMap())
 
 
     // --- tune these as needed ---
@@ -1744,14 +1741,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                LaunchedEffect(isAppInForeground) {
-                    if (isAppInForeground) {
-                        while (true) {
-                            refreshNativeRouteCache(realtimeVehicleRouteCache, ktorClient)
-                            delay(2_000L)
-                        }
-                    }
-                }
 
                 fusedLocationClient =
                     LocationServices.getFusedLocationProviderClient(this@MainActivity)
@@ -3621,7 +3610,6 @@ class MainActivity : ComponentActivity() {
                             )
 
                             val mapRevision by SpruceWebSocket.mapRevision.collectAsState()
-                            val cache = realtimeVehicleRouteCache.value
 
                             AddLiveDots(
                                 isDark = isDark,
@@ -3629,7 +3617,6 @@ class MainActivity : ComponentActivity() {
                                 showZombieBuses = showZombieBuses,
                                 layerSettings = journeyMapLayerSettings,
                                 mapRevision = mapRevision,
-                                routeCache = cache,
                                 busDotsSrc = busDotsSrc,
                                 coachDotsSrc = coachDotsSrc,
                                 metroDotsSrc = metroDotsSrc,
