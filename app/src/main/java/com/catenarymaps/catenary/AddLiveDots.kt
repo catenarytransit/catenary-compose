@@ -45,7 +45,6 @@ fun AddLiveDots(
     showZombieBuses: Boolean,
     layerSettings: AllLayerSettings,
     mapRevision: Long,
-    routeCache: Map<String, Map<String, RouteCacheEntry>>,
     busDotsSrc: MutableState<GeoJsonSource>,
     coachDotsSrc: MutableState<GeoJsonSource>,
     metroDotsSrc: MutableState<GeoJsonSource>,
@@ -58,10 +57,10 @@ fun AddLiveDots(
     applyFilterToLiveDots: Expression<BooleanValue>,
     railInFrame: Boolean
 ) {
-    LaunchedEffect(mapRevision, routeCache, isDark, usUnits) {
+    LaunchedEffect(mapRevision, isDark, usUnits) {
         try {
             val frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                nativeVehicleFrame(routeCache, isDark, usUnits)
+                nativeVehicleFrame(isDark, usUnits)
             }
             busDotsSrc.value.setData(GeoJsonData.Features(FeatureCollection(frame["bus"].orEmpty())))
             coachDotsSrc.value.setData(GeoJsonData.Features(FeatureCollection(frame["coach"].orEmpty())))
