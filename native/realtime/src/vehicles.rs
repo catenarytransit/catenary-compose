@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use crate::presentation::{self as ui, Props};
@@ -20,7 +20,6 @@ impl Vehicle {
 struct Payload {
     vehicle_positions: Option<BTreeMap<String,BTreeMap<String,Tile>>>,
     last_updated_time_ms: u64, replaces_all: bool, z_level: u8,
-    list_of_agency_ids: Option<Vec<String>>,
 }
 #[derive(Deserialize)]
 struct Bounds { min_x:u32,max_x:u32,min_y:u32,max_y:u32 }
@@ -37,11 +36,56 @@ impl Subscription {
             self.bounds_input.get(&format!("level{z}")).is_some_and(|b| b.contains(x,y))
     }
 }
-struct Group { stamp:u64, zoom:u8, agencies:BTreeSet<String>, tiles:Tiles }
+struct Group { stamp:u64, zoom:u8, tiles:Tiles }
+
+/// The wire contract from Spruce PR #344. Null fields are valid.
+#[derive(Default, Deserialize, PartialEq, Eq)]
+struct RouteMetadata {
+    short_name: Option<String>,
+    long_name: Option<String>,
+    color: Option<String>,
+    text_color: Option<String>,
+}
+
+struct RouteStyle {
+    metadata: RouteMetadata,
+    color: String,
+    text_color: String,
+    contrast: (String, String, String),
+}
+
+fn map_color(raw: Option<&str>, fallback: &str) -> String {
+    let Some(raw) = raw else { return fallback.into(); };
+    let raw = raw.trim();
+    let hex = raw.strip_prefix('#').unwrap_or(raw);
+    if hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        format!("#{hex}")
+    } else {
+        fallback.into()
+    }
+}
+
+impl From<RouteMetadata> for RouteStyle {
+    fn from(metadata: RouteMetadata) -> Self {
+        let color = map_color(metadata.color.as_deref(), "#aaaaaa");
+        let text_color = map_color(metadata.text_color.as_deref(), "#000000");
+        let contrast = ui::colors(&color);
+        Self { metadata, color, text_color, contrast }
+    }
+}
+
+impl Default for RouteStyle {
+    fn default() -> Self { RouteMetadata::default().into() }
+}
+
 #[derive(Default)]
 pub struct Vehicles {
     groups:BTreeMap<(String,String),Group>,
     subscription:Option<Subscription>,
+    // Connection-scoped cache. Spruce can omit unchanged metadata on any
+    // subsequent frame, so never evict entries locally while subscribed.
+    routes: HashMap<String, HashMap<String, RouteStyle>>,
+    fallback: RouteStyle,
 }
 impl Vehicles {
     pub fn subscribe(&mut self,data:Value)->Result<(),String> {
@@ -50,27 +94,68 @@ impl Vehicles {
             g.tiles.retain(|&(x,y),_| sub.allows(cat,g.zoom,x,y));
             !g.tiles.is_empty()
         });
+        if sub.categories.is_empty() {
+            self.routes.clear();
+        }
         self.subscription=Some(sub);
         Ok(())
     }
+
+    /// The new socket will send complete metadata for its initial visible routes.
+    /// Drop old tiles/timestamps as well: a new upstream snapshot may be older.
+    pub fn reset_connection(&mut self) {
+        self.groups.clear();
+        self.routes.clear();
+    }
+
+    fn ingest_route_metadata(
+        routes: &mut HashMap<String, HashMap<String, RouteStyle>>,
+        chateau: &str,
+        delta: &Value,
+    ) -> bool {
+        let Some(delta) = delta.as_object() else { return false; };
+        if delta.is_empty() { return false; }
+        let cache = routes.entry(chateau.to_owned()).or_default();
+        let mut changed = false;
+        for (id, value) in delta {
+            if value.is_null() {
+                changed |= cache.remove(id).is_some();
+                continue;
+            }
+            let Ok(metadata) = serde_json::from_value::<RouteMetadata>(value.clone()) else {
+                continue;
+            };
+            if cache.get(id).is_some_and(|old| old.metadata == metadata) {
+                continue;
+            }
+            cache.insert(id.clone(), metadata.into());
+            changed = true;
+        }
+        if cache.is_empty() { routes.remove(chateau); }
+        changed
+    }
+
     pub fn ingest(&mut self,chateaus:Value)->bool {
         let Some(chateaus)=chateaus.as_object() else {return false};
         let Some(sub)=&self.subscription else {return false};
+        if sub.categories.is_empty() { return false; }
         let mut changed=false;
         for (chateau,value) in chateaus {
+            // Metadata-only messages have null categories. Apply metadata first
+            // so a first vehicle frame already has its colours and labels.
+            changed |= Self::ingest_route_metadata(&mut self.routes, chateau, &value["route_metadata"]);
             let Some(categories)=value["categories"].as_object() else {continue};
             for (cat,value) in categories {
                 if !CATEGORIES.contains(&cat.as_str()) || !sub.categories.contains(cat) || value.is_null() {continue}
                 let Ok(payload)=serde_json::from_value::<Payload>(value.clone()) else {continue};
                 let key=(cat.clone(),chateau.clone());
                 let g=self.groups.entry(key.clone()).or_insert_with(||Group{
-                    stamp:0,zoom:payload.z_level,agencies:Default::default(),tiles:Default::default()
+                    stamp:0,zoom:payload.z_level,tiles:Default::default()
                 });
                 if payload.last_updated_time_ms<g.stamp {continue}
                 if payload.replaces_all || g.zoom!=payload.z_level {g.tiles.clear();}
                 g.stamp=payload.last_updated_time_ms;
                 g.zoom=payload.z_level;
-                if let Some(agencies)=payload.list_of_agency_ids {g.agencies=agencies.into_iter().collect();}
                 if let Some(tiles)=payload.vehicle_positions {
                     for (x,ys) in tiles {for (y,vehicles) in ys {
                         let (Ok(x),Ok(y))=(x.parse::<u32>(),y.parse::<u32>()) else {continue};
@@ -86,11 +171,19 @@ impl Vehicles {
         changed
     }
 
-    fn dedup(g:&Group)->BTreeMap<&str,&Vehicle> {
-        let mut unique=BTreeMap::<&str,&Vehicle>::new();
+    fn dedup(g:&Group)->Vec<(&str,&Vehicle)> {
+        // Expected linear-time deduplication, with deterministic tile traversal
+        // order instead of randomized HashMap iteration in the output frame.
+        let mut indices = HashMap::<&str, usize>::new();
+        let mut unique = Vec::<(&str, &Vehicle)>::new();
         for tile in g.tiles.values() {for (id,v) in tile {
-            if unique.get(id.as_str()).is_none_or(|old| v.timestamp>=old.timestamp) {
-                unique.insert(id,v);
+            if let Some(&i) = indices.get(id.as_str()) {
+                if v.timestamp >= unique[i].1.timestamp {
+                    unique[i].1 = v;
+                }
+            } else {
+                indices.insert(id.as_str(), unique.len());
+                unique.push((id.as_str(), v));
             }
         }}
         unique
@@ -135,27 +228,15 @@ impl Vehicles {
         Ok(json!(matches))
     }
 
-    pub fn route_demands(&self,cache:&Value)->Value {
-        let mut visible=BTreeSet::new();
-        let mut requests=BTreeMap::<&str,BTreeSet<&str>>::new();
-        for ((_,chateau),g) in &self.groups {
-            visible.insert(chateau.as_str());
-            if Self::dedup(g).values().any(|v| v.route().is_some_and(|id|cache[chateau.as_str()][id].is_null())) {
-                requests.entry(chateau).or_default().extend(g.agencies.iter().map(String::as_str));
-            }
-        }
-        json!({"visible":visible,"requests":requests})
-    }
     pub fn render(&self,options:&Value)->Value {
         let mut result:BTreeMap<&str,Vec<Value>>=CATEGORIES.into_iter().map(|c|(c,Vec::new())).collect();
-        let cache=&options["routes"];
         let dark=options["dark"].as_bool().unwrap_or(false);
         let us=options["usUnits"].as_bool().unwrap_or(false);
         let decimal=options["decimal"].as_str().unwrap_or(".");
         let zero=options["zero"].as_str().and_then(|s|s.chars().next()).unwrap_or('0');
-        let mut color_cache=BTreeMap::new();
         for ((cat,chateau),g) in &self.groups {
             let out=result.get_mut(cat.as_str()).expect("known category");
+            let cache = self.routes.get(chateau);
             for (id,v) in Self::dedup(g) {
                 let Some(pos)=&v.position else {continue};
                 if !pos.longitude.is_finite() || !pos.latitude.is_finite() ||
@@ -164,11 +245,12 @@ impl Vehicles {
                 let vehicle=v.vehicle.as_ref().unwrap_or(&Value::Null);
                 let label=vehicle["label"].as_str().filter(|s|!s.trim().is_empty()).or(vehicle["id"].as_str()).unwrap_or("");
                 let label=if chateau=="new-south-wales" && label.contains(" to ") {vehicle["id"].as_str().unwrap_or("")} else {label};
-                let route=v.route().map(|id| &cache[chateau.as_str()][id]).unwrap_or(&Value::Null);
-                let color=route["color"].as_str().unwrap_or("#aaaaaa");
-                let text_color=route["text_color"].as_str().unwrap_or("#000000");
-                let colors=color_cache.entry(color).or_insert_with(||ui::colors(color));
-                let (tag,headsign)=ui::route_labels(chateau,v.route(),route["short_name"].as_str(),route["long_name"].as_str(),trip["trip_headsign"].as_str());
+                let route = v.route().and_then(|id| cache.and_then(|cache| cache.get(id)))
+                    .unwrap_or(&self.fallback);
+                let color = route.color.as_str();
+                let text_color = route.text_color.as_str();
+                let colors = &route.contrast;
+                let (tag,headsign)=ui::route_labels(chateau,v.route(),route.metadata.short_name.as_deref(),route.metadata.long_name.as_deref(),trip["trip_headsign"].as_str());
                 let trip_label=trip["trip_short_name"].as_str().filter(|s|!s.is_empty()).map(str::to_owned)
                     .unwrap_or_else(||trip["trip_id"].as_str().unwrap_or("").split('_').nth(1).unwrap_or("").chars().filter(char::is_ascii_digit).collect());
                 let speed=pos.speed.filter(|s|s.is_finite()).map(|s| {
@@ -193,8 +275,8 @@ impl Vehicles {
                 if dark {ui::put(&mut p,"contrastdarkmode",colors.0.clone());ui::put(&mut p,"contrastdarkmodebearing",colors.1.clone());}
                 else {ui::put(&mut p,"contrastlightmode",colors.2.clone());}
                 for key in ["trip_short_name","trip_id","start_time","start_date","delay"] {ui::copy(&mut p,key,&trip[key]);}
-                ui::copy(&mut p,"route_short_name",&route["short_name"]);
-                ui::copy(&mut p,"route_long_name",&route["long_name"]);
+                if let Some(name) = &route.metadata.short_name { ui::put(&mut p, "route_short_name", name.as_str()); }
+                if let Some(name) = &route.metadata.long_name { ui::put(&mut p, "route_long_name", name.as_str()); }
                 ui::copy(&mut p,"routeId",&trip["route_id"]);
                 if let Some(b)=pos.bearing {ui::put(&mut p,"bearing",b);}
                 if let Some(t)=v.timestamp {ui::put(&mut p,"timestamp",t);}
@@ -225,7 +307,6 @@ mod tests {
         let frame=v.render(&json!({}));
         assert_eq!(frame["bus"].as_array().unwrap().len(),1);
         assert_eq!(frame["bus"][0]["properties"]["timestamp"],2);
-        assert_eq!(v.route_demands(&json!({}))["requests"]["a"],json!(["agency"]));
         update(&mut v,Value::Null,false,1);
         assert_eq!(v.render(&json!({}))["bus"].as_array().unwrap().len(),1);
         subscribe(&mut v,json!(["bus"]),1);
@@ -234,5 +315,71 @@ mod tests {
         assert!(v.groups.is_empty());
         subscribe(&mut v,json!([]),10);
         assert!(v.groups.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod route_metadata_tests {
+    use super::*;
+
+    fn subscription(v: &mut Vehicles, min: u32, max: u32) {
+        v.subscribe(json!({"categories":["bus"],"bounds_input":{
+            "level12":{"min_x":min,"max_x":max,"min_y":min,"max_y":max}
+        }})).unwrap();
+    }
+
+    fn update(v: &mut Vehicles, chateau: &str, metadata: Value, stamp: u64) -> bool {
+        v.ingest(json!({(chateau): {
+            "route_metadata": metadata,
+            "categories":{"bus":{
+                "vehicle_positions":{"1":{"1":{"vehicle":{
+                    "route_type":3,"timestamp":stamp,"position":{"latitude":1.0,"longitude":2.0},
+                    "trip":{"route_id":"r"}
+                }}}},
+                "last_updated_time_ms":stamp,"replaces_all":true,"z_level":12
+            }}
+        }}))
+    }
+
+    fn props(v: &Vehicles) -> Value {
+        v.render(&json!({}))["bus"][0]["properties"].clone()
+    }
+
+    #[test]
+    fn first_frame_delta_and_null_invalidation() {
+        let mut v = Vehicles::default();
+        subscription(&mut v, 0, 10);
+        let style = json!({"r":{"color":"#ff0000","text_color":"#ffffff","short_name":"42","long_name":"Downtown","route_type":3}});
+        assert!(update(&mut v, "a", style.clone(), 1));
+        assert_eq!(props(&v)["color"], "#ff0000");
+        assert_eq!(props(&v)["route_short_name"], "42");
+        assert!(!v.ingest(json!({"a":{"categories":null,"route_metadata":style}})));
+        assert!(v.ingest(json!({"a":{"categories":null,"route_metadata":{"r":{"color":"00ff00","short_name":"43"}}}})));
+        assert_eq!(props(&v)["color"], "#00ff00");
+        assert_eq!(props(&v)["route_short_name"], "43");
+        assert!(v.ingest(json!({"a":{"categories":null,"route_metadata":{"r":null}}})));
+        assert_eq!(props(&v)["color"], "#aaaaaa");
+        assert!(props(&v)["route_short_name"].is_null());
+        assert!(!v.ingest(json!({"a":{"categories":null,"route_metadata":{"r":null}}})));
+    }
+
+    #[test]
+    fn cache_survives_panning_and_is_scoped_by_chateau_and_connection() {
+        let mut v = Vehicles::default();
+        subscription(&mut v, 0, 10);
+        update(&mut v, "a", json!({"r":{"color":"#ff0000"}}), 5);
+        update(&mut v, "b", json!({"r":{"color":"#0000ff"}}), 5);
+        let frame = v.render(&json!({}));
+        assert_eq!(frame["bus"][0]["properties"]["color"], "#ff0000");
+        assert_eq!(frame["bus"][1]["properties"]["color"], "#0000ff");
+        subscription(&mut v, 2, 10);
+        assert!(v.render(&json!({}))["bus"].as_array().unwrap().is_empty());
+        subscription(&mut v, 0, 10);
+        update(&mut v, "a", Value::Null, 6);
+        assert_eq!(props(&v)["color"], "#ff0000");
+        v.reset_connection();
+        update(&mut v, "a", Value::Null, 1);
+        assert_eq!(props(&v)["color"], "#aaaaaa");
+        assert!(v.routes.is_empty());
     }
 }
