@@ -31,7 +31,8 @@ private const val TAG = "SpruceWebSocket"
 data class MapViewportUpdate(
     @EncodeDefault val type: String = "subscribe_map_v2",
     val categories: List<String>,
-    val bounds_input: BoundsInput
+    val bounds_input: BoundsInput,
+    @EncodeDefault val include_route_metadata: Boolean = true
 )
 
 
@@ -83,7 +84,7 @@ object SpruceWebSocket {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun init() {
-        ensureConnection()
+        scope.launch { ensureConnection() }
     }
 
     private fun ensureConnection() {
@@ -101,21 +102,16 @@ object SpruceWebSocket {
                 request,
                 object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
-                        Log.d(TAG, "Spruce WS Connected")
-                        _spruceStatus.value = "connected"
-                        startPingLoop(webSocket)
-
-                        // Resend active map subscription
-                        activeMapParams?.let {
-                            Log.d(TAG, "Resending active map params")
-                            sendMapUpdate(it)
-                        }
-
-
-
-                        activeTrajectoryParams?.let {
-                            Log.d(TAG, "Resending active trajectory params")
-                            sendTrajectorySubscription(it)
+                        scope.launch {
+                            if (this@SpruceWebSocket.webSocket !== webSocket) return@launch
+                            Log.d(TAG, "Spruce WS Connected")
+                            // Reset before any new socket messages are ingested.
+                            NativeRealtime.call("reset_map_connection")
+                            _mapRevision.value++
+                            _spruceStatus.value = "connected"
+                            startPingLoop(webSocket)
+                            activeMapParams?.let { sendMapUpdate(it) }
+                            activeTrajectoryParams?.let { sendTrajectorySubscription(it) }
                         }
                     }
 
