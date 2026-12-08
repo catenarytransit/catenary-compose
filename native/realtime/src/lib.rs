@@ -50,7 +50,10 @@ impl Engine {
                 Ok(json!(true))
             }
             "render_vehicles" => Ok(self.vehicles.render(&data)),
-            "route_demands" => Ok(self.vehicles.route_demands(&data)),
+            "reset_map_connection" => {
+                self.vehicles.reset_connection();
+                Ok(json!(true))
+            }
             "selected_journey_vehicles" => self.vehicles.selected_journey_vehicles(data),
             "render_trajectories" => Ok(self.trajectories.render(now)),
             _ => Err(format!("unknown realtime operation: {op}")),
