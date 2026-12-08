@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# JNI uses the fully qualified class and native method name.
+-keep class com.catenarymaps.catenary.NativeRealtime { *; }

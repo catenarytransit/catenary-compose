@@ -15,7 +15,9 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -29,7 +31,8 @@ private const val TAG = "SpruceWebSocket"
 data class MapViewportUpdate(
     @EncodeDefault val type: String = "subscribe_map_v2",
     val categories: List<String>,
-    val bounds_input: BoundsInput
+    val bounds_input: BoundsInput,
+    @EncodeDefault val include_route_metadata: Boolean = true
 )
 
 
@@ -48,21 +51,6 @@ data class UnsubscribeTrajectories(
     @EncodeDefault val type: String = "unsubscribe_trajectories"
 )
 
-@Serializable
-data class SpruceCommonMessage(
-    val type: String,
-    val data: JsonElement? = null, // For initial_trip and update_trip
-    val chateaus: Map<String, EachChateauResponseV2>? =
-        null, // For map_update (top level in legacy/TS sometimes?)
-    val map_update: BulkRealtimeResponseV2? = null, // In case it's wrapped
-    val message: String? = null, // For error
-    val content: List<TrajectoryWrapper>? = null, // For buffer (trajectories)
-    val timestamp: Long? = null,
-    val chateau: String? = null,
-    val total_chunks: Int? = null,
-    val chunk_index: Int? = null
-)
-
 object SpruceWebSocket {
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -70,7 +58,7 @@ object SpruceWebSocket {
         .minWebSocketMessageToCompress(0)
         .build()
 
-    private var webSocket: WebSocket? = null
+    @Volatile private var webSocket: WebSocket? = null
     private val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val scope = CoroutineScope(dispatcher)
 
@@ -78,15 +66,13 @@ object SpruceWebSocket {
     private val _spruceStatus = MutableStateFlow("disconnected")
     val spruceStatus: StateFlow<String> = _spruceStatus.asStateFlow()
 
-    private val _spruceMapData = MutableStateFlow<BulkRealtimeResponseV2?>(null)
-    val spruceMapData: StateFlow<BulkRealtimeResponseV2?> = _spruceMapData.asStateFlow()
+    private val _mapRevision = MutableStateFlow(0L)
+    val mapRevision = _mapRevision.asStateFlow()
 
 
     private val _spruceError = MutableStateFlow<String?>(null)
     val spruceError: StateFlow<String?> = _spruceError.asStateFlow()
 
-    private val _spruceTrajectoryData = MutableStateFlow<SpruceCommonMessage?>(null)
-    val spruceTrajectoryData: StateFlow<SpruceCommonMessage?> = _spruceTrajectoryData.asStateFlow()
 
     private var activeMapParams: MapViewportUpdate? = null
     // Keep track of active trip subscription if we implement trip stuff later
@@ -98,7 +84,7 @@ object SpruceWebSocket {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun init() {
-        ensureConnection()
+        scope.launch { ensureConnection() }
     }
 
     private fun ensureConnection() {
@@ -116,63 +102,29 @@ object SpruceWebSocket {
                 request,
                 object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
-                        Log.d(TAG, "Spruce WS Connected")
-                        _spruceStatus.value = "connected"
-                        startPingLoop(webSocket)
-
-                        // Resend active map subscription
-                        activeMapParams?.let {
-                            Log.d(TAG, "Resending active map params")
-                            sendMapUpdate(it)
-                        }
-
-
-
-                        activeTrajectoryParams?.let {
-                            Log.d(TAG, "Resending active trajectory params")
-                            sendTrajectorySubscription(it)
+                        scope.launch {
+                            if (this@SpruceWebSocket.webSocket !== webSocket) return@launch
+                            Log.d(TAG, "Spruce WS Connected")
+                            // Reset before any new socket messages are ingested.
+                            NativeRealtime.call("reset_map_connection")
+                            _mapRevision.value++
+                            _spruceStatus.value = "connected"
+                            startPingLoop(webSocket)
+                            activeMapParams?.let { sendMapUpdate(it) }
+                            activeTrajectoryParams?.let { sendTrajectorySubscription(it) }
                         }
                     }
 
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         scope.launch {
                             try {
-                                val msg = json.decodeFromString<SpruceCommonMessage>(text)
-                                when (msg.type) {
-
-                                    "buffer" -> {
-                                        //Log.d(TAG, "Spruce WS Trajectory buffer received, text size: ${text.length}")
-                                        _spruceTrajectoryData.value = msg
+                                if (this@SpruceWebSocket.webSocket !== webSocket) return@launch
+                                val msg = NativeRealtime.objectCall("ingest", text)
+                                when (msg["type"]?.jsonPrimitive?.content) {
+                                    "map_update" -> if (msg["changed"]?.jsonPrimitive?.booleanOrNull == true) {
+                                        _mapRevision.value++
                                     }
-
-                                    "map_update" -> {
-                                        // Handle various potential payload locations
-                                        if (msg.map_update != null) {
-                                            Log.d(
-                                                TAG,
-                                                "Spruce WS Map update received via map_update field, chateaus count: ${msg.map_update.chateaus.size}"
-                                            )
-                                            _spruceMapData.value = msg.map_update
-                                        } else if (msg.chateaus != null) {
-                                            Log.d(
-                                                TAG,
-                                                "Spruce WS Map update received via chateaus field, chateaus count: ${msg.chateaus.size}"
-                                            )
-                                            _spruceMapData.value =
-                                                BulkRealtimeResponseV2(
-                                                    chateaus = msg.chateaus
-                                                )
-                                        }
-                                    }
-
-                                    "pong" -> {
-                                        Log.d(TAG, "Spruce WS received pong")
-                                    }
-
-                                    "error" -> {
-                                        _spruceError.value = msg.message
-                                        Log.e(TAG, "Spruce WS Error: ${msg.message}")
-                                    }
+                                    "error" -> _spruceError.value = msg["message"]?.jsonPrimitive?.contentOrNull
                                 }
                             } catch (e: Exception) {
                                 Log.e(TAG, "Error parsing Spruce WS message", e)
@@ -221,6 +173,10 @@ object SpruceWebSocket {
                     categories = categories,
                     bounds_input = boundsInput
                 )
+            if (activeMapParams != params) {
+                NativeRealtime.call("map_subscription", json.encodeToString(params))
+                _mapRevision.value++
+            }
             activeMapParams = params
             sendMapUpdate(params)
         }
@@ -230,6 +186,7 @@ object SpruceWebSocket {
         scope.launch {
             ensureConnection()
             val params = SubscribeTrajectories(bbox = bbox, zoom = zoom, modes = modes)
+            NativeRealtime.call("trajectory_subscription", json.encodeToString(params))
             activeTrajectoryParams = params
             sendTrajectorySubscription(params)
         }
@@ -238,6 +195,7 @@ object SpruceWebSocket {
     fun unsubscribeTrajectories() {
         scope.launch {
             activeTrajectoryParams = null
+            NativeRealtime.call("clear_trajectories")
             if (_spruceStatus.value == "connected") {
                 try {
                     val msg = UnsubscribeTrajectories()
@@ -254,7 +212,7 @@ object SpruceWebSocket {
     private fun sendMapUpdate(params: MapViewportUpdate) {
         if (_spruceStatus.value == "connected") {
             try {
-                val text = json.encodeToString(params)
+                val text = if (params.categories.isEmpty()) "{\"type\":\"unsubscribe_map_v2\"}" else json.encodeToString(params)
                 webSocket?.send(text)
             } catch (e: Exception) {
                 Log.e(TAG, "Error sending map update", e)
@@ -271,6 +229,17 @@ object SpruceWebSocket {
             } catch (e: Exception) {
                 Log.e(TAG, "Error sending trajectory subscription", e)
             }
+        }
+    }
+
+    fun stopMap() {
+        scope.launch {
+            activeMapParams = null
+            activeTrajectoryParams = null
+            NativeRealtime.call("clear")
+            _mapRevision.value++
+            webSocket?.send("{\"type\":\"unsubscribe_map_v2\"}")
+            webSocket?.send("{\"type\":\"unsubscribe_trajectories\"}")
         }
     }
 

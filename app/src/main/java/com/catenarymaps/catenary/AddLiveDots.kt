@@ -44,8 +44,7 @@ fun AddLiveDots(
     usUnits: Boolean,
     showZombieBuses: Boolean,
     layerSettings: AllLayerSettings,
-    vehicleLocationsV2: Map<String, Map<String, Map<Int, Map<Int, Map<String, VehiclePosition>>>>>,
-    routeCache: Map<String, Map<String, RouteCacheEntry>>,
+    mapRevision: Long,
     busDotsSrc: MutableState<GeoJsonSource>,
     coachDotsSrc: MutableState<GeoJsonSource>,
     metroDotsSrc: MutableState<GeoJsonSource>,
@@ -58,62 +57,21 @@ fun AddLiveDots(
     applyFilterToLiveDots: Expression<BooleanValue>,
     railInFrame: Boolean
 ) {
-    val scope = rememberCoroutineScope()
-    // remember previous references per category to detect changes cheaply.
-    // If the fetcher did not touch a category, its inner maps keep the same reference.
-    val prevVehicleRefs = remember { mutableStateMapOf<String, Any?>() }
-
-    val previousRouteStructHash = remember { mutableStateOf<Int?>(null) }
-
-    // Build a stable list of route-cache hash for a category across chateaus.
-    fun routeRefsFor(): Int {
-        return routeCache.values
-            .flatMap { it.keys }
-            .sorted()
-            .hashCode()
-    }
-
-    fun categoryChanged(category: String): Boolean {
-        val currVehRef = vehicleLocationsV2[category]
-        val prevVehRef = prevVehicleRefs[category]
-
-        val vehChanged = (prevVehRef !== currVehRef)
-        val routeChanged = (previousRouteStructHash.value !== routeRefsFor())
-
-        return vehChanged || routeChanged
-    }
-
-    suspend fun updateIfChanged(category: String, sink: MutableState<GeoJsonSource>) {
-        scope.launch(kotlinx.coroutines.Dispatchers.Default) { // Launch in a background thread
-            if (!categoryChanged(category)) return@launch
-
-            val features = rerenderCategoryLiveDots(
-                category = category,
-                isDark = isDark,
-                usUnits = usUnits,
-                vehicleLocationsV2 = vehicleLocationsV2,
-                routeCache = routeCache
-            )
-
-            // Switch back to main thread to update the GeoJsonSource
-            launch(kotlinx.coroutines.Dispatchers.Main) {
-                sink.value.setData(GeoJsonData.Features(FeatureCollection(features)))
+    LaunchedEffect(mapRevision, isDark, usUnits) {
+        try {
+            val frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                nativeVehicleFrame(isDark, usUnits)
             }
-
-            // Stamp current references so future comparisons are accurate
-            prevVehicleRefs[category] = vehicleLocationsV2[category]
-            previousRouteStructHash.value = routeRefsFor()
+            busDotsSrc.value.setData(GeoJsonData.Features(FeatureCollection(frame["bus"].orEmpty())))
+            coachDotsSrc.value.setData(GeoJsonData.Features(FeatureCollection(frame["coach"].orEmpty())))
+            metroDotsSrc.value.setData(GeoJsonData.Features(FeatureCollection(frame["metro"].orEmpty())))
+            railDotsSrc.value.setData(GeoJsonData.Features(FeatureCollection(frame["rail"].orEmpty())))
+            otherDotsSrc.value.setData(GeoJsonData.Features(FeatureCollection(frame["other"].orEmpty())))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("NativeRealtime", "Vehicle frame failed", e)
         }
-    }
-
-    // Re-check when backing data *or* styling inputs that affect rendering change.
-    LaunchedEffect(vehicleLocationsV2, routeCache, isDark, usUnits) {
-        println("Rerender")
-        updateIfChanged("bus", busDotsSrc)
-        updateIfChanged("coach", coachDotsSrc)
-        updateIfChanged("metro", metroDotsSrc)
-        updateIfChanged("rail", railDotsSrc)
-        updateIfChanged("other", otherDotsSrc)
     }
 
 // Layers for BUS

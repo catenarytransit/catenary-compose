@@ -1,3 +1,4 @@
+import com.catenarymaps.build.BuildRustRealtime
 // import com.datadog.gradle.plugin.InstrumentationMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -15,6 +16,10 @@ plugins {
 
 android {
     namespace = "com.catenarymaps.catenary"
+    ndkVersion = "28.2.13676358"
+    sourceSets.getByName("main").jniLibs.directories.add(
+        layout.buildDirectory.dir("generated/rustJniLibs").get().asFile.absolutePath
+    )
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -35,8 +40,8 @@ android {
         )
         minSdk = 27
         targetSdk = 37
-        versionCode = 397
-        versionName = "2.0.297"
+        versionCode = 399
+        versionName = "2.0.299"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -136,3 +141,6 @@ dependencies {
 //     composeInstrumentation = InstrumentationMode.AUTO
 // }
 
+
+// Compile and package the Rust cdylib for every Android ABI.
+BuildRustRealtime.register(project, androidComponents.sdkComponents.ndkDirectory)
