@@ -104,16 +104,17 @@ internal class DirectionsStreamState(private val requestId: String) {
 }
 
 /** One retained WebSocket per request lane, correlated by requestId. */
-internal class DirectionsSocketSession {
+internal class DirectionsSocketSession(private val offerMultiplex: Boolean = false) {
     companion object {
         private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).build()
+        private const val MULTIPLEX_PROTOCOL = "edelweiss.multiplex.v1"
     }
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val lock = Any()
     private val pending = mutableMapOf<String, Channel<String>>()
     private var socket: WebSocket? = null
-    private var ready: CompletableDeferred<Unit>? = null
+    private var ready: CompletableDeferred<Boolean>? = null
     private var owners = 0
 
     fun acquire(eager: Boolean = true) {
@@ -139,7 +140,7 @@ internal class DirectionsSocketSession {
     private fun closeLocked() {
         val old = socket
         socket = null
-        ready?.cancel()
+        ready?.completeExceptionally(IllegalStateException("Routing WebSocket closed"))
         ready = null
         pending.values.forEach { it.close() }
         pending.clear()
@@ -148,14 +149,18 @@ internal class DirectionsSocketSession {
 
     private fun connectLocked() {
         if (socket != null) return
-        val signal = CompletableDeferred<Unit>()
+        val signal = CompletableDeferred<Boolean>()
         ready = signal
         socket = client.newWebSocket(
-            Request.Builder().url("wss://edelweiss.catenarymaps.org/v2/route/ws").build(),
+            Request.Builder().url("wss://edelweiss.catenarymaps.org/v2/route/ws").apply {
+                if (offerMultiplex) header("Sec-WebSocket-Protocol", MULTIPLEX_PROTOCOL)
+            }.build(),
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     synchronized(lock) {
-                        if (socket === webSocket) signal.complete(Unit)
+                        if (socket === webSocket) signal.complete(
+                            response.header("Sec-WebSocket-Protocol") == MULTIPLEX_PROTOCOL
+                        )
                         else webSocket.close(1000, "Stale connection")
                     }
                 }
@@ -194,10 +199,14 @@ internal class DirectionsSocketSession {
         }
     }
 
-    suspend fun route(query: JsonObject, requestId: String, onPage: (DirectionsPlan) -> Unit) {
+    suspend fun route(
+        query: JsonObject, requestId: String, replaceAll: Boolean = false,
+        fallbackSession: DirectionsSocketSession? = null,
+        onPage: (DirectionsPlan) -> Unit
+    ) {
         val messages = Channel<String>(Channel.UNLIMITED)
         val connection: WebSocket
-        val opened: CompletableDeferred<Unit>
+        val opened: CompletableDeferred<Boolean>
         synchronized(lock) {
             connectLocked()
             check(pending.put(requestId, messages) == null) { "Duplicate routing requestId" }
@@ -206,12 +215,25 @@ internal class DirectionsSocketSession {
         }
         var sent = false
         var finished = false
+        var negotiatedMultiplex = false
         try {
-            withTimeout(10_000) { opened.await() }
-            check(connection.send(buildJsonObject {
-                put("type", "route"); put("requestId", requestId); put("query", query)
-            }.toString())) { "Unable to send Edelweiss route request" }
-            sent = true
+            val multiplex = withTimeoutOrNull(10_000) { opened.await() }
+                ?: error("Routing WebSocket handshake timed out")
+            negotiatedMultiplex = multiplex
+            if (!multiplex && fallbackSession != null) {
+                // The original backend cancels another request on the same
+                // socket. Never send a concurrent page to that connection.
+                fallbackSession.route(query, requestId, onPage = onPage)
+                return
+            }
+            synchronized(lock) {
+                check(socket === connection) { "Routing WebSocket was replaced" }
+                check(connection.send(buildJsonObject {
+                    put("type", "route"); put("requestId", requestId); put("query", query)
+                    if (multiplex && replaceAll) put("replaceAll", true)
+                }.toString())) { "Unable to send Edelweiss route request" }
+                sent = true
+            }
             val stream = DirectionsStreamState(requestId)
             finished = withTimeoutOrNull(45_000) {
                 for (text in messages) {
@@ -235,6 +257,12 @@ internal class DirectionsSocketSession {
                     connection.send(buildJsonObject {
                         put("type", "cancel"); put("requestId", requestId)
                     }.toString())
+                    if (!negotiatedMultiplex) {
+                        // A legacy socket only has one pending replacement.
+                        // Reconnect after an abandoned route instead of stacking
+                        // another replacement behind the old worker.
+                        closeLocked()
+                    }
                 }
             }
             messages.cancel()
@@ -248,13 +276,15 @@ internal object DirectionsStreaming {
 
     suspend fun load(
         client: HttpClient, session: DirectionsSocketSession, query: JsonObject,
-        requestId: String, onPage: (DirectionsPlan) -> Unit
+        requestId: String, replaceAll: Boolean = false,
+        fallbackSession: DirectionsSocketSession? = null,
+        onPage: (DirectionsPlan) -> Unit
     ) {
         val identified = buildJsonObject {
             query.forEach { (key, value) -> put(key, value) }; put("request_id", requestId)
         }
         try {
-            session.route(identified, requestId, onPage)
+            session.route(identified, requestId, replaceAll, fallbackSession, onPage)
         } catch (e: CancellationException) {
             throw e
         } catch (e: BackendRouteException) {

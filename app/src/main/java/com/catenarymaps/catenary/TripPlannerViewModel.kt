@@ -10,9 +10,9 @@ import java.util.UUID
 import java.time.Instant
 
 class TripPlannerViewModel : ViewModel() {
-    private val routingSession = DirectionsSocketSession()
-    // Edelweiss allows one active worker per socket. Keep each paging direction
-    // separate from the initial search and from the other direction.
+    private val routingSession = DirectionsSocketSession(offerMultiplex = true)
+    // Old servers still replace active requests. Keep lazy fallback lanes for
+    // those servers; negotiated servers use only routingSession.
     private val earlierRoutingSession = DirectionsSocketSession()
     private val laterRoutingSession = DirectionsSocketSession()
 
@@ -312,7 +312,7 @@ class TripPlannerViewModel : ViewModel() {
                         base,
                         if (arriveBy) ConnectionDirection.BEFORE else ConnectionDirection.AFTER
                     ),
-                    "catenary-android-${UUID.randomUUID()}"
+                    "catenary-android-${UUID.randomUUID()}", replaceAll = true
                 ) { page ->
                     if (token == generation) {
                         initialPage = page
@@ -338,7 +338,7 @@ class TripPlannerViewModel : ViewModel() {
         loadConnections(earlier, viewModelScope, reportFailure = {
             android.util.Log.e("TripPlanner", "Unable to load connections", it)
         }) { session, query, id, onPage ->
-            DirectionsStreaming.load(client, session, query, id, onPage)
+            DirectionsStreaming.load(client, routingSession, query, id, fallbackSession = session, onPage = onPage)
         }
     }
 
