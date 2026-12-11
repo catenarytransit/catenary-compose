@@ -11,13 +11,29 @@ import java.time.Instant
 
 class TripPlannerViewModel : ViewModel() {
     private val routingSession = DirectionsSocketSession()
+    // Edelweiss allows one active worker per socket. Keep each paging direction
+    // separate from the initial search and from the other direction.
+    private val earlierRoutingSession = DirectionsSocketSession()
+    private val laterRoutingSession = DirectionsSocketSession()
 
-    /** The screen owns the connection; requests only own their response streams. */
-    fun connectRouting() = routingSession.acquire()
-    fun disconnectRouting() = routingSession.release()
+    /** Open the initial connection eagerly; pagination connects only when needed. */
+    fun connectRouting() {
+        routingSession.acquire()
+        earlierRoutingSession.acquire(eager = false)
+        laterRoutingSession.acquire(eager = false)
+    }
+
+    fun disconnectRouting() {
+        routingSession.release()
+        earlierRoutingSession.release()
+        laterRoutingSession.release()
+    }
 
     override fun onCleared() {
+        cancelRequests()
         routingSession.close()
+        earlierRoutingSession.close()
+        laterRoutingSession.close()
         super.onCleared()
     }
 
@@ -98,20 +114,29 @@ class TripPlannerViewModel : ViewModel() {
         private set
     var earlierInsertedIds by mutableStateOf<Set<String>>(emptySet())
         private set
-    private var pageRequest: Job? = null
+    var earlierError by mutableStateOf(false)
+        private set
+    var laterError by mutableStateOf(false)
+        private set
+    private var earlierRequest: Job? = null
+    private var laterRequest: Job? = null
     private var baseQuery: JsonObject? = null
     private var initialPage: DirectionsPlan? = null
     private val earlierPages = linkedMapOf<String, DirectionsPlan>()
     private val laterPages = linkedMapOf<String, DirectionsPlan>()
     val canLoadEarlier
         get() = previousPageCursor != null && baseQuery != null &&
-                !earlierLoading && !laterLoading && (!loading || itineraries.isNotEmpty())
+                !earlierLoading && (!loading || itineraries.isNotEmpty())
     val canLoadLater
         get() = nextPageCursor != null && baseQuery != null &&
-                !earlierLoading && !laterLoading && !loading
+                !laterLoading && !loading
 
     private fun cancelRequests() {
-        generation++; request?.cancel(); pageRequest?.cancel()
+        generation++
+        request?.cancel()
+        earlierRequest?.cancel()
+        laterRequest?.cancel()
+        request = null; earlierRequest = null; laterRequest = null
         loading = false; earlierLoading = false; laterLoading = false
     }
 
@@ -183,6 +208,7 @@ class TripPlannerViewModel : ViewModel() {
         cancelRequests(); searched = false
         baseQuery = null; initialPage = null; earlierPages.clear(); laterPages.clear()
         previousPageCursor = null; nextPageCursor = null; earlierInsertedIds = emptySet()
+        earlierError = false; laterError = false
         error = null; itineraries = emptyList(); selected = 0; details = false; mapMode =
             false; showTransfers = false
     }
@@ -309,20 +335,38 @@ class TripPlannerViewModel : ViewModel() {
     }
 
     fun loadConnections(client: HttpClient, earlier: Boolean) {
-        if (if (earlier) !canLoadEarlier else !canLoadLater) return
-        val cursor = (if (earlier) previousPageCursor else nextPageCursor) ?: return
-        val base = baseQuery ?: return
+        loadConnections(earlier, viewModelScope, reportFailure = {
+            android.util.Log.e("TripPlanner", "Unable to load connections", it)
+        }) { session, query, id, onPage ->
+            DirectionsStreaming.load(client, session, query, id, onPage)
+        }
+    }
+
+    // Confined to the planner's main-thread scope in production. The loader is
+    // injectable so the two completion orders can be tested without networking.
+    internal fun loadConnections(
+        earlier: Boolean,
+        scope: CoroutineScope,
+        reportFailure: (Exception) -> Unit = {},
+        load: suspend (DirectionsSocketSession, JsonObject, String, (DirectionsPlan) -> Unit) -> Unit
+    ): Job? {
+        if (if (earlier) !canLoadEarlier else !canLoadLater) return null
+        val cursor = (if (earlier) previousPageCursor else nextPageCursor) ?: return null
+        val base = baseQuery ?: return null
         val token = generation
         val id = "catenary-android-${UUID.randomUUID()}"
+        val session = if (earlier) earlierRoutingSession else laterRoutingSession
         if (earlier) {
-            earlierLoading = true; earlierInsertedIds = emptySet()
-        } else laterLoading = true
+            earlierLoading = true; earlierError = false; earlierInsertedIds = emptySet()
+        } else {
+            laterLoading = true; laterError = false
+        }
         error = null
-        pageRequest = viewModelScope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 var completed: DirectionsPlan? = null
-                DirectionsStreaming.load(
-                    client, routingSession, directionsPageQuery(
+                load(
+                    session, directionsPageQuery(
                         base,
                         if (earlier) ConnectionDirection.BEFORE else ConnectionDirection.AFTER,
                         cursor
@@ -352,13 +396,22 @@ class TripPlannerViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("TripPlanner", "Unable to load connections", e)
-                if (token == generation) error = R.string.directions_error
+                if (token == generation) {
+                    if (earlier) earlierError = true else laterError = true
+                }
+                reportFailure(e)
             } finally {
                 if (token == generation) {
-                    if (earlier) earlierLoading = false else laterLoading = false
+                    if (earlier) {
+                        earlierLoading = false; earlierRequest = null
+                    } else {
+                        laterLoading = false; laterRequest = null
+                    }
                 }
             }
         }
+        if (earlier) earlierRequest = job else laterRequest = job
+        job.start()
+        return job
     }
 }

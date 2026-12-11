@@ -103,20 +103,23 @@ internal class DirectionsStreamState(private val requestId: String) {
     }
 }
 
-/** One WebSocket per visible planner, multiplexed by requestId. */
+/** One retained WebSocket per request lane, correlated by requestId. */
 internal class DirectionsSocketSession {
+    companion object {
+        private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).build()
+    }
+
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
-    private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).build()
     private val lock = Any()
     private val pending = mutableMapOf<String, Channel<String>>()
     private var socket: WebSocket? = null
     private var ready: CompletableDeferred<Unit>? = null
     private var owners = 0
 
-    fun acquire() {
+    fun acquire(eager: Boolean = true) {
         synchronized(lock) {
             owners++
-            connectLocked()
+            if (eager) connectLocked()
         }
     }
 
@@ -201,13 +204,16 @@ internal class DirectionsSocketSession {
             connection = checkNotNull(socket)
             opened = checkNotNull(ready)
         }
+        var sent = false
+        var finished = false
         try {
             withTimeout(10_000) { opened.await() }
             check(connection.send(buildJsonObject {
                 put("type", "route"); put("requestId", requestId); put("query", query)
             }.toString())) { "Unable to send Edelweiss route request" }
+            sent = true
             val stream = DirectionsStreamState(requestId)
-            val completed = withTimeoutOrNull(45_000) {
+            finished = withTimeoutOrNull(45_000) {
                 for (text in messages) {
                     val message = withContext(Dispatchers.Default) {
                         json.decodeFromString<DirectionsStreamMessage>(text)
@@ -215,10 +221,22 @@ internal class DirectionsSocketSession {
                     if (stream.accept(message, onPage)) return@withTimeoutOrNull true
                 }
                 error("Routing WebSocket closed before completion")
-            }
-            check(completed == true) { "Routing WebSocket timed out" }
+            } == true
+            check(finished) { "Routing WebSocket timed out" }
+        } catch (e: BackendRouteException) {
+            // The server already terminated this request.
+            finished = true
+            throw e
         } finally {
-            synchronized(lock) { pending.remove(requestId, messages) }
+            synchronized(lock) {
+                pending.remove(requestId, messages)
+                if (sent && !finished && socket === connection) {
+                    // Dropping a local coroutine must also stop its server worker.
+                    connection.send(buildJsonObject {
+                        put("type", "cancel"); put("requestId", requestId)
+                    }.toString())
+                }
+            }
             messages.cancel()
         }
     }
