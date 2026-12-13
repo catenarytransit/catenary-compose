@@ -115,3 +115,25 @@ icon spacing and double-ring pearls. Choose on map for each endpoint, pan and zo
 then confirm/cancel/back; check both portrait and wide layouts and that a POI tap
 does not navigate away while selecting. Compare nearby/far search distances with
 GPS available/unavailable and metric/imperial settings.
+
+## Independent connection pagination
+
+Scrolling toward earlier and later departures can start one request in each
+direction at the same time. Each direction has its own cursor, loading and retry state. The planner offers
+`edelweiss.multiplex.v1` on its primary WebSocket. When selected, the initial
+search and both pagination directions share that socket, and a new initial
+search uses `replaceAll:true` to cancel obsolete server requests. If the server
+does not select the protocol, pagination uses the original separate lazy
+WebSocket lanes, and an abandoned legacy route reconnects rather than stacking
+replacements. The existing HTTP fallback remains available per request.
+Completed pages are merged chronologically by stable itinerary ID; intermediate
+page snapshots remain unpublished to preserve the list position. A failed page
+can be retried at its edge without interrupting the opposite direction. Leaving
+or changing the search cancels both paging jobs.
+
+`TripPlannerPaginationTest` exercises overlapping requests in both completion
+orders, independent cursors, same-direction duplicate protection, failed-edge
+retry, cancellation, and preservation of the selected journey. On a device,
+rapidly scroll up and down while both edges are loading, and verify neither
+spinner disappears until its own page completes. Repeat on a slow connection
+and while switching to a new origin/destination.

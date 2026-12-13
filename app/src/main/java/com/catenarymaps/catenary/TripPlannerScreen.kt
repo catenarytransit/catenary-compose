@@ -230,9 +230,9 @@ private fun ConnectionResults(
             direction, visible.first().index, visible.last().index,
             planner.itineraries.size, prefetchItems = visible.size.coerceAtLeast(3)
         )
-        if (page == ConnectionDirection.BEFORE && planner.canLoadEarlier) {
+        if (page == ConnectionDirection.BEFORE && planner.canLoadEarlier && !planner.earlierError) {
             planner.loadConnections(client, earlier = true)
-        } else if (page == ConnectionDirection.AFTER && planner.canLoadLater) {
+        } else if (page == ConnectionDirection.AFTER && planner.canLoadLater && !planner.laterError) {
             planner.loadConnections(client, earlier = false)
         }
     }
@@ -244,6 +244,7 @@ private fun ConnectionResults(
                 state.isScrollInProgress, state.firstVisibleItemIndex,
                 state.layoutInfo.visibleItemsInfo.lastOrNull()?.index,
                 scrollDirection, planner.canLoadEarlier, planner.canLoadLater, planner.error,
+                planner.earlierError, planner.laterError,
                 planner.previousPageCursor, planner.nextPageCursor
             )
         }.collect { if (state.isScrollInProgress) loadAtEdge(scrollDirection) }
@@ -336,8 +337,9 @@ private fun ConnectionLoadingEdge(
     earlier: Boolean
 ) {
     val busy = if (earlier) planner.earlierLoading else planner.laterLoading
-    val retry =
-        planner.error != null && (if (earlier) planner.canLoadEarlier else planner.canLoadLater)
+    val failed = if (earlier) planner.earlierError else planner.laterError
+    val retry = (failed || planner.error != null) &&
+            (if (earlier) planner.canLoadEarlier else planner.canLoadLater)
     // Keep the indicator inside the keyed LazyColumn row. The idle row collapses
     // completely, while loading/retry keeps a touch-sized area in the list.
     Box(
@@ -349,8 +351,17 @@ private fun ConnectionLoadingEdge(
     ) {
         if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
         else if (retry) {
-            IconButton(onClick = { planner.loadConnections(client, earlier) }) {
-                Icon(Icons.Default.Refresh, stringResource(R.string.directions_retry))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (failed) Text(
+                    stringResource(R.string.directions_error),
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp)
+                )
+                IconButton(onClick = { planner.loadConnections(client, earlier) }) {
+                    Icon(Icons.Default.Refresh, stringResource(R.string.directions_retry))
+                }
             }
         }
     }
