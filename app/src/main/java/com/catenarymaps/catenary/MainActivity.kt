@@ -1384,6 +1384,8 @@ class MainActivity : ComponentActivity() {
                     if (activeJourneyVisible) activeJourneyPlanner else tripPlanner
                 val journeyMapVisible =
                     (directionsVisible || activeJourneyVisible) && journeyMapPlanner.usingMap
+                val transferFocus = if (journeyMapVisible) journeyMapPlanner.transferFocus else null
+                val transferMapVisible = transferFocus != null
                 val closeActiveJourney: () -> Unit = {
                     if (catenaryStack.lastOrNull() is CatenaryStackEnum.ActiveJourneyDetailsStack) {
                         catenaryStack = ArrayDeque(catenaryStack.dropLast(1))
@@ -1502,7 +1504,9 @@ class MainActivity : ComponentActivity() {
                 ) {
                     // This block will be executed when the back button is pressed
                     // and the catenaryStack is not empty.
-                    if (catenaryStack.isNotEmpty()) {
+                    if (transferMapVisible) {
+                        journeyMapPlanner.closeTransfer()
+                    } else if (catenaryStack.isNotEmpty()) {
                         val newStack = ArrayDeque(catenaryStack)
                         newStack.removeLast()
                         catenaryStack = newStack
@@ -1936,7 +1940,7 @@ class MainActivity : ComponentActivity() {
                                 kotlinx.coroutines.delay(15_000L)
                             }
                         }
-                        val showActiveJourneyBar = shouldDisplayActiveJourneyBar(
+                        val showActiveJourneyBar = !transferMapVisible && shouldDisplayActiveJourneyBar(
                             runningJourney, guidanceClock, currentLocation, isSearchFocused,
                             directionsVisible && isPlannerEndpointFocused
                         )
@@ -2061,6 +2065,7 @@ class MainActivity : ComponentActivity() {
                         val drawerPadding: PaddingValues = run {
                             val halfHeightDp = with(density) { (mapSize.height / 2f).toDp() }
                             when {
+                                transferMapVisible -> PaddingValues(0.dp)
                                 !usesPersistentDrawerPadding(
                                     nearbyDeparturesVisible, isPortraitPhone
                                 ) -> PaddingValues(0.dp)
@@ -2313,7 +2318,7 @@ class MainActivity : ComponentActivity() {
                             baseStyle = BaseStyle.Uri(styleUri),
                             cameraState = camera,
                             onMapClick = { latlng, screenPos ->
-                                if (directionsVisible && tripPlanner.mapPicking != null) return@MaplibreMap ClickResult.Consume
+                                if (transferMapVisible || (directionsVisible && tripPlanner.mapPicking != null)) return@MaplibreMap ClickResult.Consume
                                 println("map clicked")
 
                                 val projection =
@@ -3774,7 +3779,7 @@ class MainActivity : ComponentActivity() {
                                     WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                                 )
 
-                        if (!savedTripsVisible && (!directionsVisible || (tripPlanner.usingMap && tripPlanner.mapPicking == null)) &&
+                        if (!transferMapVisible && !savedTripsVisible && (!directionsVisible || (tripPlanner.usingMap && tripPlanner.mapPicking == null)) &&
                             (!activeJourneyVisible || activeJourneyPlanner.usingMap)
                         ) Surface(
                             modifier =
@@ -4601,9 +4606,10 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(
                             activeJourneyVisible,
                             journeyMapVisible,
-                            journeyMapPlanner.selectedJourney?.identity()
+                            journeyMapPlanner.selectedJourney?.identity(),
+                            transferFocus
                         ) {
-                            if (journeyMapVisible) {
+                            if (journeyMapVisible && transferFocus == null) {
                                 withFrameNanos { }
                                 draggableState.snapTo(normalSheetTarget)
                                 val legs = journeyMapPlanner.selectedJourney?.legs.orEmpty()
@@ -4632,6 +4638,39 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        // Fit only the chosen transfer, without changing the journey layer data.
+                        LaunchedEffect(transferFocus, mapSize) {
+                            if (transferFocus != null && mapSize.width > 0 && mapSize.height > 0) {
+                                geoLock.deactivate()
+                                val bounds = withContext(Dispatchers.Default) { transferFocus.bounds() }
+                                if (bounds != null) {
+                                    camera.animateTo(
+                                        boundingBox = bounds,
+                                        padding = PaddingValues(
+                                            top = with(density) { directionsTopInset.toDp() } + 96.dp,
+                                            bottom = with(density) { bottomInset.toDp() } + 24.dp,
+                                            start = 24.dp, end = 24.dp
+                                        )
+                                    )
+                                }
+                            }
+                        }
+
+                        if (transferFocus != null) {
+                            JourneyTransferMapHeader(
+                                focus = transferFocus,
+                                streetUsUnits = streetUsUnits,
+                                onClose = journeyMapPlanner::closeTransfer,
+                                modifier = Modifier.align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(
+                                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                                    ))
+                                    .padding(8.dp)
+                                    .zIndex(11f)
+                            )
+                        }
+
                         LaunchedEffect(tripPlanner.mapPicking) {
                             if (tripPlanner.mapPicking != null) geoLock.deactivate()
                         }
@@ -4646,7 +4685,7 @@ class MainActivity : ComponentActivity() {
                                 client = ktorHttpClient
                             )
                         }
-                        if (journeyMapVisible && journeyMapPlanner.mapPicking == null && !(activeJourneyVisible && isLandscape)) {
+                        if (!transferMapVisible && journeyMapVisible && journeyMapPlanner.mapPicking == null && !(activeJourneyVisible && isLandscape)) {
                             // Map mode needs only the summary, never the endpoint search overlay.
                             JourneySummary(
                                 client = ktorHttpClient,
@@ -4725,7 +4764,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        if (directionsVisible && tripPlanner.mapPicking == null) {
+                        if (!transferMapVisible && directionsVisible && tripPlanner.mapPicking == null) {
                             JourneyPlannerResultsOverlay(
                                 usingMap = tripPlanner.usingMap
                             ) {
@@ -4877,7 +4916,7 @@ class MainActivity : ComponentActivity() {
                                 .zIndex(10f),
                             horizontalAlignment = if (isWideLayout) Alignment.Start else Alignment.CenterHorizontally
                         ) {
-                            if (homeNavigationVisible) {
+                            if (!transferMapVisible && homeNavigationVisible) {
                                 HomeNavigation(
                                     tripsSelected = savedTripsVisible,
                                     onExplore = {
@@ -5044,7 +5083,7 @@ class MainActivity : ComponentActivity() {
 
                         val journeyMapDetailsVisible = journeyMapVisible &&
                                 journeyMapPlanner.details && journeyMapPlanner.mapPicking == null
-                        val layerButtonTopPadding = if (journeyMapDetailsVisible) {
+                        val layerButtonTopPadding = if (transferMapVisible) 80.dp else if (journeyMapDetailsVisible) {
                             with(density) { directionsDetailsHeight.toDp() } + 8.dp
                         } else if (contentWidthFraction == 1f) 64.dp else 16.dp
                         val compassTopPadding = layerButtonTopPadding +
@@ -5052,10 +5091,10 @@ class MainActivity : ComponentActivity() {
 
                         AnimatedVisibility(
                             visible =
-                                !(sheetIsExpanded &&
+                                transferMapVisible || (!(sheetIsExpanded &&
                                         contentWidthFraction == 1f) &&
                                         !(isSearchFocused &&
-                                                contentWidthFraction == 1f),
+                                                contentWidthFraction == 1f)),
                             modifier =
                                 Modifier
                                     .align(Alignment.TopEnd)
@@ -5096,10 +5135,10 @@ class MainActivity : ComponentActivity() {
                         // Compass Screen
                         AnimatedVisibility(
                             visible =
-                                !(sheetIsExpanded &&
+                                transferMapVisible || (!(sheetIsExpanded &&
                                         contentWidthFraction == 1f) &&
                                         !(isSearchFocused &&
-                                                contentWidthFraction == 1f),
+                                                contentWidthFraction == 1f)),
                             modifier =
                                 Modifier
                                     .align(Alignment.TopEnd)
@@ -5181,7 +5220,12 @@ class MainActivity : ComponentActivity() {
                             }
 
                         val fabModifier =
-                            if (contentWidthFraction == 1f) {
+                            if (transferMapVisible) {
+                                Modifier.align(Alignment.TopEnd)
+                                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                                    .padding(top = 176.dp, end = 16.dp)
+                                    .zIndex(4f)
+                            } else if (contentWidthFraction == 1f) {
                                 // Full-width sheet -> float *above* the
                                 // drawer and move with it
                                 Modifier
@@ -5221,7 +5265,7 @@ class MainActivity : ComponentActivity() {
 
                         AnimatedVisibility(
                             visible =
-                                isWideLayout ||
+                                transferMapVisible || isWideLayout ||
                                         !(isSearchFocused ||
                                                 sheetIsExpanded),
                             modifier = fabModifier,

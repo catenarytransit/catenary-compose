@@ -76,10 +76,19 @@ class TripPlannerViewModel : ViewModel() {
     var mapMode by mutableStateOf(false)
     val selectedJourney get() = itineraries.getOrNull(selected)
     val streetOnly get() = selectedJourney?.let { it.legs.isNotEmpty() && it.legs.all { leg -> leg.street } } == true
-    val usingMap get() = details && (mapMode || streetOnly)
+    internal var transferFocus by mutableStateOf<JourneyTransferFocus?>(null)
+        private set
+    internal fun openTransfer(focus: JourneyTransferFocus) {
+        transferFocus = focus
+    }
+    fun closeTransfer() {
+        transferFocus = null
+    }
+    val usingMap get() = details && (mapMode || streetOnly || transferFocus != null)
 
     fun selectJourney(journey: DirectionsItinerary) {
         selected = itineraries.indexOfFirst { it.identity() == journey.identity() }.coerceAtLeast(0)
+        closeTransfer()
         mapMode = false
         detailsCollapse = 0f
         showTransfers = true
@@ -205,6 +214,7 @@ class TripPlannerViewModel : ViewModel() {
     }
 
     fun invalidate() {
+        closeTransfer()
         cancelRequests(); searched = false
         baseQuery = null; initialPage = null; earlierPages.clear(); laterPages.clear()
         previousPageCursor = null; nextPageCursor = null; earlierInsertedIds = emptySet()

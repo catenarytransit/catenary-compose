@@ -60,7 +60,7 @@ fun TripPlannerMap(
     // Details should never show the other journey alternatives.
     planner.selectedJourney?.let { journey ->
         key(journey.identity()) {
-            JourneyMapLines(journey)
+            JourneyMapLines(journey, planner.transferFocus)
             JourneyMapVehicles(journey, contextSource, mapRevision)
         }
     }
@@ -84,7 +84,7 @@ fun TripPlannerMap(
 }
 
 @Composable
-private fun JourneyMapLines(journey: DirectionsItinerary) {
+private fun JourneyMapLines(journey: DirectionsItinerary, focus: JourneyTransferFocus?) {
     journey.legs.forEachIndexed { index, leg ->
         val points = rememberBackgroundValue(leg, emptyList<Position>()) {
             directionsCoordinates(it).map { (lat, lon) -> Position(lon, lat) }
@@ -95,7 +95,8 @@ private fun JourneyMapLines(journey: DirectionsItinerary) {
             else parseColor(leg.routeColor, Color(0xFF2563EB))
             LineLayer(
                 id = "directions-selected-$index", source = source, color = const(color),
-                width = const(5.dp), opacity = const(1f),
+                width = const(if (focus != null && index in focus.legIndices) 7.dp else 5.dp),
+                opacity = const(1f),
                 dasharray = if (leg.walking) const(listOf(2f, 2f)) else nil()
             )
         }

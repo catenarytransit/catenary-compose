@@ -154,7 +154,8 @@ internal fun JourneyDetails(
 ) {
     key(journey.identity()) {
         val liveJourney = rememberLiveJourney(journey)
-        val detailLegs = rememberBackgroundValue(liveJourney, liveJourney.legs) { it.detailLegs() }
+        val detailLegs = rememberBackgroundValue(liveJourney, emptyList<DirectionsLeg>()) { it.detailLegs() }
+        val transferGroups = remember(liveJourney) { liveJourney.detailLegGroups() }
         val state = rememberLazyListState()
         val thresholdPx = with(LocalDensity.current) { 24.dp.toPx() }
         val summaryScroll = remember(planner, state, thresholdPx) {
@@ -190,11 +191,16 @@ internal fun JourneyDetails(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { JourneyEndpoint(planner.origin?.name.orEmpty(), true) }
-            items(detailLegs) { leg ->
+            itemsIndexed(detailLegs) { index, leg ->
+                val transfer = remember(transferGroups, index) {
+                    transferFocusAt(transferGroups, index)
+                }
                 JourneyLegDetails(
                     leg,
                     streetUsUnits,
-                    onTripInfo
+                    onTripInfo,
+                    transfer = transfer,
+                    onOpenTransfer = { transfer?.let(planner::openTransfer) }
                 )
             }
             item { JourneyEndpoint(planner.destination?.name.orEmpty(), false) }
@@ -1167,7 +1173,7 @@ private fun StreetOptions(planner: TripPlannerViewModel) {
 
 /** Android ICU supplies translated distance units for the app's selected language. */
 @Composable
-private fun plannerDistance(meters: Double, imperial: Boolean): String {
+internal fun plannerDistance(meters: Double, imperial: Boolean): String {
     val locale = LocalConfiguration.current.locales[0]
     val (value, unit, decimals) = when {
         imperial && meters >= 1609.344 -> Triple(
@@ -1598,7 +1604,9 @@ private fun ConnectionRow(
 private fun JourneyLegDetails(
     leg: DirectionsLeg,
     streetUsUnits: Boolean,
-    onTripInfo: ((CatenaryStackEnum.SingleTrip) -> Unit)?
+    onTripInfo: ((CatenaryStackEnum.SingleTrip) -> Unit)?,
+    transfer: JourneyTransferFocus? = null,
+    onOpenTransfer: () -> Unit = {}
 ) {
     var expanded by remember(leg) { mutableStateOf(false) }
     val shortenStationSuffix = remember(leg) {
@@ -1613,7 +1621,13 @@ private fun JourneyLegDetails(
     val rail = if (leg.street) TripPlannerColors.secondaryContent
     else if (kotlin.math.abs(rawRail.luminance() - surface.luminance()) < 0.15f) TripPlannerColors.content else rawRail
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(
+            if (transfer != null) Modifier.clickable(
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClickLabel = stringResource(R.string.directions_open_transfer_map),
+                onClick = onOpenTransfer
+            ) else Modifier
+        ),
         colors = CardDefaults.cardColors(
             containerColor = surface,
             contentColor = TripPlannerColors.content
@@ -1629,15 +1643,28 @@ private fun JourneyLegDetails(
             )
         ) {
             if (leg.street) {
-                val distance = rememberBackgroundValue(leg, null as Result<Double?>?) {
-                    Result.success(directionsDistance(it))
+                val distance = rememberBackgroundValue(leg to transfer, null as Result<Double?>?) { (streetLeg, focus) ->
+                    Result.success(if (focus != null) focus.distanceMeters() else directionsDistance(streetLeg))
                 }
-                ConnectionRow(rail, time = directionsDuration(leg.seconds), dotted = true) {
+                val samePlatform = transfer?.samePlatform == true
+                ConnectionRow(
+                    rail, time = if (samePlatform) "" else directionsDuration(leg.seconds), dotted = true
+                ) {
                     LegModeIcon(leg)
                     Text(
-                        if (distance == null) "" else distance.getOrNull()?.let { plannerDistance(it, streetUsUnits) }
-                            ?: stringResource(R.string.directions_distance_unavailable),
+                        if (samePlatform) stringResource(R.string.directions_change)
+                        else if (distance == null) "" else distance.getOrNull()?.let { plannerDistance(it, streetUsUnits) }
+                            ?: stringResource(
+                                if (transfer != null) R.string.directions_change
+                                else R.string.directions_distance_unavailable
+                            ),
+                        modifier = if (transfer != null) Modifier.weight(1f) else Modifier,
                         style = MaterialTheme.typography.bodyLarge
+                    )
+                    if (transfer != null) Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             } else {
