@@ -28,6 +28,10 @@
     <string name="directions_stops_duration">%1$d stops · %2$s</string>
     <string name="directions_done">Done</string>
     <string name="directions_distance_unavailable">Distance unavailable</string>
+    <string name="directions_change">Change</string>
+    <string name="directions_open_transfer_map">Open transfer map</string>
+    <string name="directions_transfer_walk_distance">Walk: %1$s</string>
+    <string name="directions_close_transfer_map">Close transfer map</string>
     <string name="directions_show_stops">Show intermediate stops</string>
     <string name="directions_hide_stops">Hide intermediate stops</string>
     <string name="directions_departure">Departure</string>
