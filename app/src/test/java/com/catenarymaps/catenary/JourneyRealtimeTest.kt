@@ -47,8 +47,11 @@ class JourneyRealtimeTest {
             routeLongName = "", agencyName = null
         )
         val initial = json.decodeFromString<TripDataResponse>(
-            """{"trip_id":"shared-trip","agency_id":"GW","agency_name":"Great Western Railway","trip_short_name":"1A23","route_long_name":"London to Bristol","is_cancelled":false,"deleted":false}"""
+            """{"trip_id":"shared-trip","agency_id":"GW","agency_name":"Great Western Railway","trip_short_name":"1A23","route_long_name":"London to Bristol","is_cancelled":false,"deleted":false,"stoptimes":[{"stop_id":"origin","longitude":null,"latitude":null,"gtfs_stop_sequence":5},{"stop_id":"destination","longitude":-0.1,"latitude":51.5,"gtfs_stop_sequence":9}]}"""
         )
+        assertEquals(2, initial.stoptimes.size)
+        assertNull(initial.stoptimes.first().longitude)
+        assertNull(initial.stoptimes.first().latitude)
         val journey = DirectionsItinerary(depart, arrive, duration = 1800.0, legs = listOf(rail))
         val live = journey.withRamonda(mapOf(rail.ramondaIdentity()!! to RamondaTripSnapshot(initial = initial)))
         val hydrated = live.legs.single()
