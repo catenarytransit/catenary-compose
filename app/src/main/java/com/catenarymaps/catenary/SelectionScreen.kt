@@ -57,7 +57,6 @@ import coil.request.ImageRequest
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.analytics.logEvent
 import io.ktor.client.call.body
-import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.utils.EmptyContent.contentType
@@ -624,7 +623,7 @@ fun MapSelectionScreen(
     // A LaunchedEffect is tied to THIS stack screen. Leaving the screen or
     // tapping a different location cancels the request; old hits never appear
     // in the new sheet. Vehicles can render before this network request ends.
-    val lookup = screenData.routeLookup
+    val lookup = screenData.routeLookup?.takeIf { it.railSegments.isNotEmpty() }
     var remoteRoutes by remember(lookup) { mutableStateOf(emptyList<ServerRouteHit>()) }
     var routeLoading by remember(lookup) { mutableStateOf(lookup != null) }
     var routeFailed by remember(lookup) { mutableStateOf(false) }
@@ -635,52 +634,23 @@ fun MapSelectionScreen(
         routeLoading = true
         routeFailed = false
         remoteRoutes = emptyList()
-        // Publish each successful source independently. A rail timeout must not
-        // discard bus or ferry hits from the same tap, or vice versa.
-        suspend fun collectRoutes(fetch: suspend () -> Unit) {
-            try {
-                withTimeout(6_000L) { fetch() }
-            } catch (e: TimeoutCancellationException) {
-                routeFailed = true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("MapSelectionScreen", "Route lookup failed", e)
-                routeFailed = true
-            }
-        }
-
         try {
-            kotlinx.coroutines.coroutineScope {
-                if (lookup.needsPointLookup()) launch {
-                    collectRoutes {
-                        val hits = ktorClient.get("https://birch.catenarymaps.org/routes_at_point") {
-                            url {
-                                parameters.append("latitude", lookup.latitude.toString())
-                                parameters.append("longitude", lookup.longitude.toString())
-                                parameters.append("zoom", lookup.zoom.toString())
-                                parameters.append("bus", lookup.bus.toString())
-                                parameters.append("local_rail", lookup.localRail.toString())
-                                parameters.append("intercity_rail", lookup.intercityRail.toString())
-                                parameters.append("other", lookup.other.toString())
-                                parameters.append("coach", lookup.coach.toString())
-                            }
-                        }.body<List<ServerRouteHit>>()
-                        remoteRoutes = remoteRoutes + hits
-                    }
-                }
-                if (lookup.railSegments.isNotEmpty()) launch {
-                    collectRoutes {
-                        for (batch in lookup.railSegments.chunked(64)) {
-                            val hits = ktorClient.post("https://birch.catenarymaps.org/rail_segment_routes") {
-                                contentType(ContentType.Application.Json)
-                                setBody(batch)
-                            }.body<List<RailSegmentRoute>>()
-                            remoteRoutes = remoteRoutes + hits.map { it.asRouteHit() }
-                        }
-                    }
+            withTimeout(6_000L) {
+                for (batch in lookup.railSegments.chunked(64)) {
+                    val hits = ktorClient.post("https://birch.catenarymaps.org/rail_segment_routes") {
+                        contentType(ContentType.Application.Json)
+                        setBody(batch)
+                    }.body<List<RailSegmentRoute>>()
+                    remoteRoutes = remoteRoutes + hits.map { it.asRouteHit() }
                 }
             }
+        } catch (e: TimeoutCancellationException) {
+            routeFailed = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MapSelectionScreen", "Rail segment lookup failed", e)
+            routeFailed = true
         } finally {
             routeLoading = false
         }
