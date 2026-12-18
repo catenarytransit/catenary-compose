@@ -24,6 +24,33 @@ class TripPlannerRouteLabelsTest {
     }
 
     @Test
+    fun nationalRailUsesOperatorNameFromApiAndFallsBackToKnownAgency() {
+        val leg = Json.decodeFromString<DirectionsLeg>(
+            """{"mode":"RAIL","chateau":"nationalrailuk","agencyId":"GW","agencyName":"Great Western Railway","routeShortName":"","routeLongName":"London to Bristol","tripShortName":"1A23"}"""
+        )
+        assertFalse(leg.routingShowsRouteName())
+        assertEquals("Great Western Railway", leg.routingOperatorLabel())
+        assertEquals("Great Western Railway", leg.copy(agencyName = "").routingOperatorLabel())
+        assertEquals("New Operator", leg.copy(agencyId = "ZZ", agencyName = "New Operator").routingOperatorLabel())
+        assertEquals("1A23", leg.copy(agencyId = "ZZ", agencyName = null).routingOperatorLabel())
+        assertNull(leg.copy(chateau = "schweiz").routingOperatorLabel())
+    }
+
+    @Test
+    fun londonOvergroundUsesNamedLineDespiteBlankShortName() {
+        val leg = Json.decodeFromString<DirectionsLeg>(
+            """{"mode":"RAIL","chateau":"nationalrailuk","agencyId":"LO","agencyName":"London Overground","routeId":"LO-WINDRUSH","routeShortName":"","routeLongName":"Windrush Line"}"""
+        )
+        assertTrue(leg.routingShowsRouteName())
+        assertTrue(leg.copy(agencyId = null).routingShowsRouteName())
+        assertTrue(leg.copy(agencyId = null, agencyName = null).routingShowsRouteName())
+        assertNull(leg.routingOperatorLabel())
+        assertEquals(null to "Windrush Line", leg.routingRouteNames(preview = false))
+        assertEquals(null to "Windrush", leg.routingRouteNames(preview = true))
+        assertEquals(null to "Windrush", leg.copy(routeShortName = " ").routingRouteNames(preview = true))
+    }
+
+    @Test
     fun timelineRemovesOnlyTrailingLineAndBranchWords() {
         assertEquals("Elizabeth", timelineRouteName("Elizabeth Line"))
         assertEquals("Red", timelineRouteName(" Red BRANCH "))

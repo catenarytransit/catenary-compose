@@ -30,17 +30,26 @@ fun DirectionsLeg.singleTripInfo(): CatenaryStackEnum.SingleTrip? {
     if (street) return null
     val source = chateau?.takeIf { it.isNotBlank() } ?: return null
     val trip = tripId?.takeIf { it.isNotBlank() } ?: return null
-    val date = tripStartDate?.takeIf { it.isNotBlank() } ?: return null
+    return CatenaryStackEnum.SingleTrip(
+        source, trip, routeId, tripStartTime?.takeIf { it.isNotBlank() },
+        tripStartDate?.takeIf { it.isNotBlank() }, null, routeType,
+        journeyTripSegment()
+    )
+}
+
+/** Boarding/alighting highlighting is optional; it must never gate trip navigation. */
+private fun DirectionsLeg.journeyTripSegment(): JourneyTripSegment? {
     val fromId = from?.stopId?.takeIf { it.isNotBlank() } ?: return null
     val toId = to?.stopId?.takeIf { it.isNotBlank() } ?: return null
-    val departure = runCatching { Instant.parse(startTime).epochSecond }.getOrNull() ?: return null
-    val arrival = runCatching { Instant.parse(endTime).epochSecond }.getOrNull() ?: return null
-    return CatenaryStackEnum.SingleTrip(
-        source, trip, routeId, tripStartTime, date, null, routeType,
-        JourneyTripSegment(
-            JourneyTripEndpoint(fromId, fromStopSequence, departure),
-            JourneyTripEndpoint(toId, toStopSequence, arrival)
-        )
+    fun time(scheduled: String?, current: String?): Long? =
+        listOfNotNull(scheduled, current).firstNotNullOfOrNull {
+            runCatching { Instant.parse(it).epochSecond }.getOrNull()
+        }
+    val departure = time(departureScheduled, startTime) ?: return null
+    val arrival = time(arrivalScheduled, endTime) ?: return null
+    return JourneyTripSegment(
+        JourneyTripEndpoint(fromId, fromStopSequence, departure),
+        JourneyTripEndpoint(toId, toStopSequence, arrival)
     )
 }
 

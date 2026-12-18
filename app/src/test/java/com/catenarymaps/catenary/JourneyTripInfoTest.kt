@@ -83,11 +83,40 @@ class JourneyTripInfoTest {
     }
 
     @Test
-    fun missingTripMetadataAndStreetLegsDoNotOfferNavigation() {
+    fun onlyMissingTripIdentityAndStreetLegsPreventNavigation() {
         assertNull(leg.copy(tripId = null).singleTripInfo())
-        assertNull(leg.copy(tripStartDate = null).singleTripInfo())
+        assertNull(leg.copy(chateau = " ").singleTripInfo())
         assertNull(leg.copy(mode = "WALK").singleTripInfo())
-        assertNull(leg.copy(startTime = "invalid").singleTripInfo())
+        assertNull(leg.copy(mode = "BICYCLE").singleTripInfo())
+    }
+
+    @Test
+    fun missingOptionalInstanceAndSegmentFieldsStillOpenTripInfo() {
+        val noDate = leg.copy(tripStartDate = null, tripStartTime = "").singleTripInfo()!!
+        assertNull(noDate.start_date)
+        assertNull(noDate.start_time)
+        assertEquals("loop", noDate.trip_id)
+        for (incomplete in listOf(
+            leg.copy(startTime = "invalid"),
+            leg.copy(endTime = null),
+            leg.copy(from = null),
+            leg.copy(to = DirectionsPoint(name = "Missing ID"))
+        )) {
+            val trip = incomplete.singleTripInfo()!!
+            assertEquals("loop", trip.trip_id)
+            assertEquals("20261113", trip.start_date)
+            assertNull(trip.journeySegment)
+        }
+    }
+
+    @Test
+    fun segmentHighlightUsesScheduledTimesWhenAvailable() {
+        val delayed = leg.copy(
+            startTime = Instant.ofEpochSecond(departure + 900).toString(),
+            scheduledStartTime = leg.startTime,
+            scheduledEndTime = leg.endTime
+        ).singleTripInfo()!!
+        assertEquals(segment, delayed.journeySegment)
     }
 
     @Test

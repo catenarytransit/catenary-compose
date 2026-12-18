@@ -1284,15 +1284,13 @@ private fun LegModeIcon(leg: DirectionsLeg, preview: Boolean = false) {
 
 @Composable
 private fun LegBadge(leg: DirectionsLeg, preview: Boolean = false) {
-    if (!NationalRailUtils.showsRouteName(leg.chateau, leg.agencyId)) {
-        leg.tripShortName?.takeIf { it.isNotBlank() }?.let {
-            if (preview) FadingBadgeText(it, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            else Text(it, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
+    if (!leg.routingShowsRouteName()) {
+        val label = leg.routingOperatorLabel() ?: legModeLabel(leg)
+        if (preview) FadingBadgeText(label, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        else Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         return
     }
-    val shortName = leg.routeShortName?.let { if (preview) timelineRouteName(it) else it }
-    val longName = leg.routeLongName?.let { if (preview) timelineRouteName(it) else it }
+    val (shortName, longName) = leg.routingRouteNames(preview)
     val label = shortName ?: longName ?: leg.routeId ?: legModeLabel(leg)
     SelectionRouteBadges(
         routeIds = listOf(leg.routeId ?: label),
@@ -1301,7 +1299,8 @@ private fun LegBadge(leg: DirectionsLeg, preview: Boolean = false) {
         resolveRouteInfo = {
             ResolvedRouteBadgeInfo(
                 leg.routeId ?: label,
-                shortName ?: label.takeIf { longName == null && leg.routeId == null },
+                shortName ?: longName?.takeIf { leg.chateau == "nationalrailuk" }
+                ?: label.takeIf { longName == null && leg.routeId == null },
                 longName,
                 leg.routeColor ?: "2563EB",
                 leg.routeTextColor ?: "FFFFFF",
@@ -1693,10 +1692,7 @@ private fun JourneyLegDetails(
                     ) {
                         Box(Modifier.align(Alignment.CenterVertically)) { LegBadge(leg) }
                         leg.tripShortName?.takeIf {
-                            it.isNotBlank() && NationalRailUtils.showsRouteName(
-                                leg.chateau,
-                                leg.agencyId
-                            )
+                            it.isNotBlank() && it.trim() != leg.routingOperatorLabel()
                         }?.let { tripShortName ->
                             Text(
                                 tripShortName,
@@ -1709,20 +1705,19 @@ private fun JourneyLegDetails(
                 }
                 val direction = leg.headsign?.takeIf { it.isNotBlank() }
                     ?: leg.routeLongName?.takeIf {
-                        it.isNotBlank() && NationalRailUtils.showsRouteName(
-                            leg.chateau,
-                            leg.agencyId
-                        )
+                        it.isNotBlank() && leg.routingShowsRouteName()
                     }
                 if (direction != null) ConnectionRow(rail) {
                     Text(direction, style = MaterialTheme.typography.bodyMedium)
                 }
                 val tripInfo = remember(leg) { leg.singleTripInfo() }
-                if (tripInfo != null && onTripInfo != null) ConnectionRow(rail) {
+                ConnectionRow(rail) {
                     val linkColor =
                         if (surface.luminance() < 0.5f) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
                     TextButton(
-                        onClick = { onTripInfo(tripInfo) }, modifier = Modifier.height(32.dp),
+                        onClick = { tripInfo?.let { onTripInfo?.invoke(it) } },
+                        enabled = tripInfo != null && onTripInfo != null,
+                        modifier = Modifier.height(32.dp),
                         contentPadding = PaddingValues(0.dp),
                         colors = ButtonDefaults.textButtonColors(contentColor = linkColor)
                     ) {

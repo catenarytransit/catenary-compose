@@ -80,7 +80,8 @@ data class DirectionsLeg(
     val scheduledEndTime: String? = null,
     @kotlinx.serialization.SerialName("ServiceDeparture") val serviceDeparture: DirectionsEventTime? = null,
     @kotlinx.serialization.SerialName("ServiceArrival") val serviceArrival: DirectionsEventTime? = null,
-    val cancelled: Boolean = false
+    val cancelled: Boolean = false,
+    val agencyName: String? = null
 ) {
     val departureScheduled get() = serviceDeparture?.timetabledTime ?: scheduledStartTime
     val arrivalScheduled get() = serviceArrival?.timetabledTime ?: scheduledEndTime
