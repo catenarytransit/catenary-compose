@@ -59,7 +59,10 @@ internal data class RailSegmentRoute(
     val color: String? = null
 ) {
     fun asRouteHit() = ServerRouteHit(
-        chateau, route_id, color?.takeIf { it.isNotBlank() } ?: "515152", name, 2
+        chateau, route_id, color?.takeIf { it.isNotBlank() } ?: "515152",
+        name.trim().removeSuffix(" · $route_id").trimEnd()
+            .takeUnless { it.isBlank() || it == route_id } ?: "Rail",
+        2
     )
 }
 
