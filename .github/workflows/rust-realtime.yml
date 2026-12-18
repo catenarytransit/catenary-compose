@@ -35,6 +35,8 @@ jobs:
           workspaces: native/realtime -> ../../app/build/rustTarget
       - uses: gradle/actions/setup-gradle@v4
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - run: sdkmanager "ndk;28.2.13676358"
       - run: cargo install cargo-ndk --locked
       - name: Check legacy compileJava task resolves without ambiguity
