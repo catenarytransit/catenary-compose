@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 
 // This class will be the "cleaned" version from your Svelte logic
 data class StopTimeCleaned(
@@ -76,8 +75,6 @@ class SingleTripViewModel(
     private val _currentAtStopIdx = MutableStateFlow(-1)
     val currentAtStopIdx = _currentAtStopIdx.asStateFlow()
 
-    private val json = Json { ignoreUnknownKeys = true }
-
     private val subscription = tripSelected.trip_id?.takeIf { it.isNotBlank() }?.let { tripId ->
         RamondaTripIdentity(
             tripSelected.chateau_id, tripId, tripSelected.route_id,
@@ -95,8 +92,20 @@ class SingleTripViewModel(
     val movingDotProgress = _movingDotProgress.asStateFlow()
 
     init {
-        subscription?.let(subscribeTrip)
-        observeWebSocketData()
+        if (subscription == null) {
+            failInitialLoad("Missing trip identifier")
+        } else {
+            subscribeTrip(subscription)
+            observeWebSocketData()
+            // Never leave the screen spinning if the server or socket is silent.
+            // Keep observing: a late valid initial response can still recover it.
+            viewModelScope.launch(processingDispatcher) {
+                delay(20_000L)
+                if (_tripData.value == null && _error.value == null) {
+                    failInitialLoad("Trip details did not arrive. Please try again.")
+                }
+            }
+        }
         startTimers()
     }
 
@@ -106,12 +115,18 @@ class SingleTripViewModel(
             snapshots.collect { snapshots ->
                 val snapshot = snapshots[identity] ?: return@collect
                 snapshot.initial?.let { data ->
-                    if (data.trip_id == identity.trip_id && data !== _tripData.value) {
+                    if ((data.trip_id == null || data.trip_id == identity.trip_id) &&
+                        (data.chateau == null || data.chateau == identity.chateau) &&
+                        data !== _tripData.value
+                    ) {
                         handleInitialTripData(data)
                         // If an update arrived before initial_trip, reapply it to
                         // the newly hydrated scheduled stop-time list.
                         lastAppliedUpdate = null
                     }
+                }
+                if (_tripData.value == null) {
+                    snapshot.lastError?.let(::failInitialLoad)
                 }
                 snapshot.latestUpdate?.let { data ->
                     if (data !== lastAppliedUpdate &&
@@ -126,14 +141,19 @@ class SingleTripViewModel(
         }
     }
 
+    private fun failInitialLoad(message: String) {
+        _error.value = message
+        _isLoading.value = false
+    }
+
     private fun handleInitialTripData(data: TripDataResponse) {
         _tripData.value = data
         _alerts.value = data.alert_id_to_alert
         _stopTimes.value = data.stoptimes.map { processStopTime(it) }
         updateStopProgress()
 
-        _isLoading.value = false
         _error.value = null
+        _isLoading.value = false
 
         fetchVehicleInfo()
     }
