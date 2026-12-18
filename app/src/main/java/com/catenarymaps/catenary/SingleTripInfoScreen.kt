@@ -288,7 +288,7 @@ internal data class JourneyShapeSection(
  */
 internal fun journeyShapeSections(
     shape: List<Position>,
-    stops: List<Position>,
+    stops: List<Position?>,
     range: JourneyTripRange?
 ): List<JourneyShapeSection> {
     if (shape.size < 2) return emptyList()
@@ -302,6 +302,10 @@ internal fun journeyShapeSections(
     var toMeters: Double? = null
     for (index in 0..range.to) {
         val stop = stops[index]
+        if (stop == null) {
+            if (index == range.from || index == range.to) return full
+            continue
+        }
         val projection = projectPointOntoTripShape(
             stop.latitude, stop.longitude, shape, minimumAlong
         )
@@ -367,7 +371,7 @@ internal fun journeyShapeSections(
 
 private fun journeyShapeFeatures(
     shape: List<Position>,
-    stops: List<Position>,
+    stops: List<Position?>,
     range: JourneyTripRange?,
     properties: JsonObject
 ): List<Feature<LineString, JsonObject>> =
@@ -377,6 +381,15 @@ private fun journeyShapeFeatures(
             properties = JsonObject(properties + ("journey_outside" to JsonPrimitive(section.outsideJourney)))
         )
     }
+
+// Coordinates are optional in Ramonda's stop-time response. Keep the scheduled
+// call in the list even when it cannot be plotted on the map.
+private fun TripStoptime.mapPosition(): Position? {
+    val lon = longitude ?: return null
+    val lat = latitude ?: return null
+    if (!lon.isFinite() || !lat.isFinite() || lon !in -180.0..180.0 || lat !in -90.0..90.0) return null
+    return Position(lon, lat)
+}
 
 private fun userTripMarker(
     latitude: Double,
@@ -392,26 +405,12 @@ private fun userTripMarker(
         projectPointOntoTripShape(latitude, longitude, shape) ?: return null
     if (userProjection.distanceToShapeMeters > proximityThreshold) return null
 
-    val nearestStop =
-        stopTimes.withIndex().minByOrNull { (_, stopTime) ->
-            tripDistanceMeters(
-                latitude,
-                longitude,
-                stopTime.raw.latitude,
-                stopTime.raw.longitude
-            )
-        }
-    if (nearestStop != null) {
-        val stopDistance =
-            tripDistanceMeters(
-                latitude,
-                longitude,
-                nearestStop.value.raw.latitude,
-                nearestStop.value.raw.longitude
-            )
-        if (stopDistance <= USER_AT_STOP_RADIUS_METERS) {
-            return UserTripMarker(atStopIndex = nearestStop.index)
-        }
+    val nearestStop = stopTimes.mapIndexedNotNull { index, stopTime ->
+        val position = stopTime.raw.mapPosition() ?: return@mapIndexedNotNull null
+        index to tripDistanceMeters(latitude, longitude, position.latitude, position.longitude)
+    }.minByOrNull { it.second }
+    if (nearestStop != null && nearestStop.second <= USER_AT_STOP_RADIUS_METERS) {
+        return UserTripMarker(atStopIndex = nearestStop.first)
     }
 
     // Project stops in trip order so loops/crossings do not move later stops backwards
@@ -419,10 +418,12 @@ private fun userTripMarker(
     val stopMeasures = mutableListOf<Double>()
     var minimumAlongMeters = 0.0
     for (stopTime in stopTimes) {
+        // Without a position we cannot safely locate this segment on the shape.
+        val position = stopTime.raw.mapPosition() ?: return null
         val projection =
             projectPointOntoTripShape(
-                stopTime.raw.latitude,
-                stopTime.raw.longitude,
+                position.latitude,
+                position.longitude,
                 shape,
                 minAlongMeters = minimumAlongMeters
             ) ?: return null
@@ -657,11 +658,12 @@ fun SingleTripInfoScreen(
                 List<Double?>(stopTimes.size) { null }
             } else {
                 stopTimes.map { stopTime ->
+                    val position = stopTime.raw.mapPosition() ?: return@map null
                     tripDistanceMeters(
                         currentLocation.first,
                         currentLocation.second,
-                        stopTime.raw.latitude,
-                        stopTime.raw.longitude
+                        position.latitude,
+                        position.longitude
                     )
                         .takeIf {
                             it <= MAX_NEARBY_STOP_DISTANCE_METERS
@@ -841,7 +843,7 @@ fun SingleTripInfoScreen(
     // Re-render when the stop list resolves or the journey selection changes,
     // independently of analytics and the realtime trip-data refresh.
     val shapeStops = remember(stopTimes) {
-        stopTimes.map { Position(it.raw.longitude, it.raw.latitude) }
+        stopTimes.map { it.raw.mapPosition() }
     }
     LaunchedEffect(tripData, journeyRange, shapeStops) {
         val data = tripData
@@ -874,6 +876,7 @@ fun SingleTripInfoScreen(
             // This is your label_stops_on_map() logic
             val stopFeatures =
                 stopTimes.mapNotNull { stopTime ->
+                    val position = stopTime.raw.mapPosition() ?: return@mapNotNull null
                     val stopName =
                         displayTrainStationStopName(contextStopName(stopTime), shortenStationSuffix)
                     val labelPrefix = contextStopTimePrefix(stopTime, data.tz)
@@ -918,12 +921,7 @@ fun SingleTripInfoScreen(
                     }
                     Feature(
                         geometry =
-                            Point(
-                                Position(
-                                    stopTime.raw.longitude,
-                                    stopTime.raw.latitude
-                                )
-                            ),
+                            Point(position),
                         properties = properties
                     )
                 }
@@ -932,7 +930,7 @@ fun SingleTripInfoScreen(
             )
 
             // This is your stops_to_hide_store logic
-            onSetStopsToHide(stopTimes.map { it.raw.stop_id }.toSet())
+            onSetStopsToHide(stopTimes.filter { it.raw.mapPosition() != null }.map { it.raw.stop_id }.toSet())
         }
     }
 
