@@ -26,7 +26,11 @@ import androidx.compose.material.icons.filled.Train
 import androidx.compose.material.icons.filled.Tram
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -953,12 +957,7 @@ fun MapSelectionScreen(
 
         if (routeLoading) {
             item(key = "routes-loading") {
-                Column(modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)) {
-                    Text("Loading routes…", style = MaterialTheme.typography.titleMedium)
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
+                RouteLoadingDots(lookup, retryRouteLookup)
             }
         } else if (routeFailed) {
             item(key = "routes-failed") {
@@ -1079,6 +1078,46 @@ fun MapSelectionScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RouteLoadingDots(lookup: RouteClickLookup?, retry: Int) {
+    var visible by remember(lookup, retry) { mutableStateOf(false) }
+    LaunchedEffect(lookup, retry) {
+        kotlinx.coroutines.delay(120)
+        visible = true
+    }
+    if (!visible) return
+
+    val transition = rememberInfiniteTransition(label = "Loading routes")
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("Loading routes", style = MaterialTheme.typography.titleMedium)
+        repeat(3) { index ->
+            val lift by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = 800
+                        val start = index * 120
+                        0f at start
+                        1f at (start + 160)
+                        0f at (start + 320)
+                    }
+                ),
+                label = "Route dot $index"
+            )
+            Box(
+                Modifier.size(6.dp)
+                    .graphicsLayer { translationY = -4.dp.toPx() * lift }
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+            )
         }
     }
 }
