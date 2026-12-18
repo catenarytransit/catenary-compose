@@ -3,7 +3,6 @@ package com.catenarymaps.catenary
 import android.Manifest
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.content.res.Resources
 import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
@@ -125,13 +124,11 @@ import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.analytics.logEvent
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.engine.cio.*
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.serialization.kotlinx.json.json
@@ -147,7 +144,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.EncodeDefault
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -194,7 +190,6 @@ import org.maplibre.compose.sources.GeoJsonSource
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.util.ClickResult
-import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Geometry
@@ -602,8 +597,6 @@ val STOP_SOURCES =
 private const val TAG = "CatenaryDebug"
 var visibleChateaus: List<String> = emptyList()
 
-var railinframe by mutableStateOf(false)
-
 // A spring responds smoothly to release velocity without a fixed 300-ms tween.
 val sheetSpringSpec: AnimationSpec<Float> =
     spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessMediumLow)
@@ -612,27 +605,6 @@ enum class SheetSnapPoint {
     Collapsed,
     PartiallyExpanded,
     Expanded
-}
-
-@Serializable
-private data class RailCountResponse(
-    @SerialName("intercityrail_shapes") val intercityRailShapes: Int = 0,
-    @SerialName("metro_shapes") val metroShapes: Int = 0,
-    @SerialName("tram_shapes") val tramShapes: Int = 0
-)
-
-private var lastRailQueryTime = 0L
-
-private suspend fun fetchRailCountInBox(bounds: BoundingBox): RailCountResponse? {
-    return try {
-        val url =
-            "https://birch.catenarymaps.org/countrailinbox?min_y=${bounds.south - 0.03}" +
-                    "&max_y=${bounds.north + 0.03}&min_x=${bounds.west - 0.03}&max_x=${bounds.east - 0.03}"
-        ktorClient.get(url).body<RailCountResponse>()
-    } catch (e: Exception) {
-        Log.e(TAG, "Failed to fetch rail count in box", e)
-        null
-    }
 }
 
 private fun queryVisibleChateaus(
@@ -776,206 +748,6 @@ class MainActivity : ComponentActivity() {
     // private var tracker: Tracker? = null
 
     private val layerSettings = mutableStateOf(AllLayerSettings())
-
-    private fun queryAreAnyRailFeaturesVisible(
-        camera: CameraState,
-        mapSize: IntSize,
-        forceRun: Boolean = false,
-        distance_m: Double = 0.0
-    ) {
-        println("query any rail features attempted")
-        val now = SystemClock.uptimeMillis()
-        if ((now - lastRailQueryTime < 1000L && forceRun == false) && distance_m < 100000)
-            return
-        lastRailQueryTime = now
-
-        CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-            val projection = camera.projection ?: return@launch
-            if (mapSize.width == 0 || mapSize.height == 0) return@launch
-
-            val currentBoundingBox = projection.queryVisibleBoundingBox()
-
-            launch(kotlinx.coroutines.Dispatchers.IO) {
-                val responseFromRailCounting =
-                    fetchRailCountInBox(currentBoundingBox)
-
-                if (responseFromRailCounting != null) {
-
-                    android.os.Handler(Looper.getMainLooper()).post {
-                        // This will queue the task to run when the main
-                        // thread has processed other
-                        // pending messages.
-                        android.os.Handler(Looper.getMainLooper()).post {
-                            val density =
-                                Resources.getSystem()
-                                    .displayMetrics
-                                    .density
-                            val rect =
-                                DpRect(
-                                    left = 0.dp,
-                                    top = 0.dp,
-                                    right =
-                                        (mapSize.width /
-                                                density)
-                                            .dp,
-                                    bottom =
-                                        (mapSize.height /
-                                                density)
-                                            .dp
-                                )
-
-                            val layerSettingsValue = layerSettings.value
-                            val intercityRailShapesCount =
-                                if (layerSettingsValue
-                                        .intercityrail
-                                        .shapes ||
-                                    layerSettingsValue
-                                        .intercityrail
-                                        .labelshapes
-                                )
-                                    (responseFromRailCounting
-                                        ?.intercityRailShapes
-                                        ?: 0)
-                                else 0
-                            val localRailShapesCount =
-                                if (layerSettingsValue
-                                        .localrail
-                                        .shapes ||
-                                    layerSettingsValue
-                                        .localrail
-                                        .labelshapes
-                                ) {
-                                    (responseFromRailCounting
-                                        ?.metroShapes
-                                        ?: 0) +
-                                            (responseFromRailCounting
-                                                ?.tramShapes
-                                                ?: 0)
-                                } else {
-                                    0
-                                }
-
-                            val metroRailShapesCount =
-                                if (layerSettingsValue
-                                        .localrail
-                                        .shapes ||
-                                    layerSettingsValue
-                                        .localrail
-                                        .labelshapes
-                                ) {
-                                    (responseFromRailCounting
-                                        ?.metroShapes
-                                        ?: 0)
-                                } else {
-                                    0
-                                }
-
-                            val waitStartTime =
-                                SystemClock.uptimeMillis()
-
-                            val queryFeatureDotTimer =
-                                SystemClock.uptimeMillis()
-
-                            val featuresDotsCount =
-                                projection.queryRenderedFeatures(
-                                    rect = rect,
-                                    layerIds =
-                                        setOf(
-                                            //
-                                            // LayersPerCategory.Tram.Stops,
-                                            //
-                                            // LayersPerCategory.Tram.Livedots,
-                                            LayersPerCategory
-                                                .Metro
-                                                .Stops,
-                                            LayersPerCategory
-                                                .Metro
-                                                .Livedots,
-                                            LayersPerCategory
-                                                .IntercityRail
-                                                .Stops,
-                                            LayersPerCategory
-                                                .IntercityRail
-                                                .Livedots,
-                                        )
-                                )
-                                    .size
-
-                            val queryFeatureDotDuration =
-                                SystemClock.uptimeMillis() -
-                                        queryFeatureDotTimer
-
-                            android.os.Handler(Looper.getMainLooper())
-                                .post {
-                                    val handlerWaitTime1 =
-                                        SystemClock
-                                            .uptimeMillis() -
-                                                waitStartTime
-                                    val queryStartTime1 =
-                                        SystemClock
-                                            .uptimeMillis()
-
-                                    //                val
-                                    // intercityRailFeaturesCount =
-                                    // projection.queryRenderedFeatures(
-                                    //                    rect =
-                                    // rect, layerIds = setOf(
-                                    //
-                                    // LayersPerCategory.IntercityRail.Shapes,
-                                    //                    )
-                                    //                ).size
-
-                                    val queryTime1 =
-                                        SystemClock
-                                            .uptimeMillis() -
-                                                queryStartTime1
-                                    val waitStartTime2 =
-                                        SystemClock
-                                            .uptimeMillis()
-
-                                    android.os.Handler(
-                                        Looper.getMainLooper()
-                                    )
-                                        .post {
-                                            val handlerWaitTime2 =
-                                                SystemClock
-                                                    .uptimeMillis() -
-                                                        waitStartTime2
-                                            val queryStartTime2 =
-                                                SystemClock
-                                                    .uptimeMillis()
-
-                                            val queryTime2 =
-                                                SystemClock
-                                                    .uptimeMillis() -
-                                                        queryStartTime2
-
-                                            val totalCount =
-                                                featuresDotsCount +
-                                                        intercityRailShapesCount +
-                                                        localRailShapesCount
-
-                                            Log.d(
-                                                TAG,
-                                                "after ${queryFeatureDotDuration} ms, total Count of rail items ${totalCount} with dots ${featuresDotsCount} and shapes ${intercityRailShapesCount} & ${metroRailShapesCount}"
-                                            )
-
-                                            val manyVisible =
-                                                featuresDotsCount >=
-                                                        100 ||
-                                                        intercityRailShapesCount +
-                                                        metroRailShapesCount >=
-                                                        20
-                                            railinframe =
-                                                manyVisible
-                                        }
-                                }
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     val applyFilterToLiveDots = mutableStateOf<Expression<BooleanValue>>(const(true))
 
@@ -1195,9 +967,6 @@ class MainActivity : ComponentActivity() {
                 // Whenever layerSettings changes, save it to SharedPreferences.
                 LaunchedEffect(layerSettings.value) {
                     prefs.writeLayerSettings(layerSettings.value)
-                    // reset the timer for the rail visible settings
-
-                    lastRailQueryTime = 0L
                 }
                 // --- End of move ---
 
@@ -2210,9 +1979,6 @@ class MainActivity : ComponentActivity() {
                         var lastQueriedPos by remember {
                             mutableStateOf<CameraPosition?>(null)
                         }
-                        var lastQueriedPosOfRailChecker by remember {
-                            mutableStateOf<CameraPosition?>(null)
-                        }
                         val idleDebounceMs = 250L
 
                         var lastSavedPos by remember {
@@ -2652,11 +2418,6 @@ class MainActivity : ComponentActivity() {
                                     camera,
                                     mapSize
                                 )
-                                queryAreAnyRailFeaturesVisible(
-                                    camera,
-                                    mapSize,
-                                    forceRun = true
-                                )
                                 lastFetchedAt = now
                             },
                             // 3) Use onFrame to detect camera idle -> covers
@@ -2755,51 +2516,6 @@ class MainActivity : ComponentActivity() {
                                         // Compute distance moved in
                                         // metres
 
-                                        //  val startTime =
-                                        // System.nanoTime()
-                                        val distanceMovedOfRailChecker =
-                                            lastQueriedPosOfRailChecker
-                                                ?.target
-                                                ?.let {
-                                                    haversineDistance(
-                                                        it.latitude,
-                                                        it.longitude,
-                                                        pos.target
-                                                            .latitude,
-                                                        pos.target
-                                                            .longitude
-                                                    )
-                                                }
-                                                ?: 0.0
-                                        // val endTime =
-                                        // System.nanoTime()
-                                        // val durationMs = (endTime
-                                        // - startTime) /
-                                        // 1_000_000.0
-                                        // Log.d(TAG, "Haversine
-                                        // distance calculation took
-                                        // ${String.format("%.3f",
-                                        // durationMs)} ms")
-
-                                        val zoomMovedOfRailChecker =
-                                            kotlin.math.abs(
-                                                pos.zoom -
-                                                        (lastQueriedPosOfRailChecker
-                                                            ?.zoom
-                                                            ?: 0.0)
-                                            )
-
-                                        Log.d(
-                                            TAG,
-                                            "Map idle." +
-                                                    " Moved ${
-                                                        String.format(
-                                                            "%.2f",
-                                                            distanceMovedOfRailChecker
-                                                        )
-                                                    }m since last idle."
-                                        )
-
                                         if (camera.projection !=
                                             null &&
                                             mapSize !=
@@ -2810,41 +2526,6 @@ class MainActivity : ComponentActivity() {
                                                 camera,
                                                 mapSize
                                             )
-
-                                            if (railinframe) {
-                                                if (distanceMovedOfRailChecker >
-                                                    20000 ||
-                                                    zoomMovedOfRailChecker >
-                                                    3
-                                                ) {
-                                                    if (pos.zoom >
-                                                        6
-                                                    ) {
-                                                        queryAreAnyRailFeaturesVisible(
-                                                            camera,
-                                                            mapSize,
-                                                            distance_m =
-                                                                distanceMovedOfRailChecker
-                                                        )
-                                                        lastQueriedPosOfRailChecker =
-                                                            pos
-                                                    }
-                                                }
-                                            } else {
-                                                if (distanceMovedOfRailChecker >
-                                                    500 ||
-                                                    zoomMovedOfRailChecker >
-                                                    1
-                                                ) {
-                                                    queryAreAnyRailFeaturesVisible(
-                                                        camera,
-                                                        mapSize,
-                                                        distance_m =
-                                                            distanceMovedOfRailChecker
-                                                    )
-                                                    lastQueriedPosOfRailChecker =
-                                                        pos
-                                                }
                                             }
 
                                             lastQueriedPos = pos
@@ -3251,7 +2932,6 @@ class MainActivity : ComponentActivity() {
                                 else layerSettings.value
                             AddShapes(
                                 layerSettings = journeyMapLayerSettings,
-                                railInFrame = railinframe
                             )
 
                             AddStops(layerSettings = layerSettings.value)
@@ -3632,7 +3312,6 @@ class MainActivity : ComponentActivity() {
                                 trajRailDotsSrc = trajRailDotsSrc,
                                 trajOtherDotsSrc = trajOtherDotsSrc,
                                 applyFilterToLiveDots = applyFilterToLiveDots.value,
-                                railInFrame = railinframe
                             )
 
                             // Show a dot for the user's current location
@@ -5901,13 +5580,6 @@ class MainActivity : ComponentActivity() {
                                                                             !cat.shapes
                                                                     )
                                                                 }
-
-                                                        queryAreAnyRailFeaturesVisible(
-                                                            camera,
-                                                            mapSize,
-                                                            forceRun =
-                                                                true
-                                                        )
                                                     }
                                                 )
                                                 LayerToggleButton(
@@ -5954,13 +5626,6 @@ class MainActivity : ComponentActivity() {
                                                                             !cat.labelshapes
                                                                     )
                                                                 }
-
-                                                        queryAreAnyRailFeaturesVisible(
-                                                            camera,
-                                                            mapSize,
-                                                            forceRun =
-                                                                true
-                                                        )
                                                     }
                                                 )
                                                 LayerToggleButton(
@@ -6007,11 +5672,6 @@ class MainActivity : ComponentActivity() {
                                                                             !cat.stops
                                                                     )
                                                                 }
-
-                                                        queryAreAnyRailFeaturesVisible(
-                                                            camera,
-                                                            mapSize,
-                                                        )
                                                     }
                                                 )
                                                 LayerToggleButton(
@@ -6063,11 +5723,6 @@ class MainActivity : ComponentActivity() {
                                                                             !cat.labelstops
                                                                     )
                                                                 }
-
-                                                        queryAreAnyRailFeaturesVisible(
-                                                            camera,
-                                                            mapSize,
-                                                        )
                                                     }
                                                 )
 
@@ -6115,11 +5770,6 @@ class MainActivity : ComponentActivity() {
                                                                             !cat.visiblerealtimedots
                                                                     )
                                                                 }
-
-                                                        queryAreAnyRailFeaturesVisible(
-                                                            camera,
-                                                            mapSize,
-                                                        )
                                                     }
                                                 )
                                             }

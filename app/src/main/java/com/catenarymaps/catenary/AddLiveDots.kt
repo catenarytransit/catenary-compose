@@ -55,7 +55,6 @@ fun AddLiveDots(
     trajRailDotsSrc: MutableState<GeoJsonSource>,
     trajOtherDotsSrc: MutableState<GeoJsonSource>,
     applyFilterToLiveDots: Expression<BooleanValue>,
-    railInFrame: Boolean
 ) {
     LaunchedEffect(mapRevision, isDark, usUnits) {
         try {
@@ -135,7 +134,6 @@ fun AddLiveDots(
         usUnits = usUnits,
         isDark = isDark,
         layerIdPrefix = LayersPerCategory.Bus,
-        railInFrame = railinframe
     )
 
     // Layers for COACH (own source; sparse intercity vehicles)
@@ -167,7 +165,6 @@ fun AddLiveDots(
         usUnits = usUnits,
         isDark = isDark,
         layerIdPrefix = LayersPerCategory.Coach,
-        railInFrame = railinframe
     )
 
     // Layers for METRO/TRAM share the metro source but
@@ -217,7 +214,6 @@ fun AddLiveDots(
         usUnits = usUnits,
         isDark = isDark,
         layerIdPrefix = LayersPerCategory.Metro,
-        railInFrame = railinframe
     )
 
     LiveDotLayers(
@@ -269,7 +265,6 @@ fun AddLiveDots(
         usUnits = usUnits,
         isDark = isDark,
         layerIdPrefix = LayersPerCategory.Tram,
-        railInFrame = railinframe
     )
 
     // Layers for INTERCITY
@@ -321,7 +316,6 @@ fun AddLiveDots(
         isDark = isDark,
         layerIdPrefix =
             LayersPerCategory.IntercityRail,
-        railInFrame = railinframe
     )
 
     // Layers for OTHER
@@ -384,7 +378,6 @@ fun AddLiveDots(
         usUnits = usUnits,
         isDark = isDark,
         layerIdPrefix = LayersPerCategory.Other,
-        railInFrame = railinframe
     )
 
     LiveDotLayers(
@@ -400,7 +393,6 @@ fun AddLiveDots(
         usUnits = usUnits,
         isDark = isDark,
         layerIdPrefix = LayersPerCategory.TrajectoryBus,
-        railInFrame = railinframe,
         labelTrajectories = (layerSettings["bus"] as LayerCategorySettings).labeltrajectories
     )
 
@@ -418,7 +410,6 @@ fun AddLiveDots(
         usUnits = usUnits,
         isDark = isDark,
         layerIdPrefix = LayersPerCategory.TrajectoryMetro,
-        railInFrame = railinframe,
         labelTrajectories = (layerSettings["localrail"] as LayerCategorySettings).labeltrajectories
     )
 
@@ -436,7 +427,6 @@ fun AddLiveDots(
         usUnits = usUnits,
         isDark = isDark,
         layerIdPrefix = LayersPerCategory.TrajectoryTram,
-        railInFrame = railinframe,
         labelTrajectories = (layerSettings["localrail"] as LayerCategorySettings).labeltrajectories
     )
 
@@ -453,7 +443,6 @@ fun AddLiveDots(
         usUnits = usUnits,
         isDark = isDark,
         layerIdPrefix = LayersPerCategory.TrajectoryIntercityRail,
-        railInFrame = railinframe,
         labelTrajectories = (layerSettings["intercityrail"] as LayerCategorySettings).labeltrajectories
     )
 
@@ -470,7 +459,6 @@ fun AddLiveDots(
         usUnits = usUnits,
         isDark = isDark,
         layerIdPrefix = LayersPerCategory.TrajectoryOther,
-        railInFrame = railinframe,
         labelTrajectories = (layerSettings["other"] as LayerCategorySettings).labeltrajectories
     )
 
@@ -488,7 +476,6 @@ fun LiveDotLayers(
     usUnits: Boolean,
     isDark: Boolean,
     layerIdPrefix: Any = LayersPerCategory.Bus, // Default, will be overridden
-    railInFrame: Boolean,
     labelTrajectories: Boolean = false
 ) {
     val (idDots, idLabels, idPointing, idPointingShell) = when (layerIdPrefix) {
@@ -578,7 +565,7 @@ fun LiveDotLayers(
     val bearingColor = get(contrastBearingColorProp).cast<ColorValue>()
 
     // Coaches are drawn like buses.
-    val styles = getLiveDotStyle(if (category == "coach") "bus" else category, settings, railInFrame, isDark)
+    val styles = getLiveDotStyle(if (category == "coach") "bus" else category, settings, isDark)
 
     val actualBaseFilter = if (category == "other") {
         all(baseFilter, get("route_type").cast<NumberValue<EquatableValue>>().neq(const(6)))
@@ -685,7 +672,7 @@ fun LiveDotLayers(
     )
 
     if (category == "other") {
-        val tramStyles = getLiveDotStyle("tram", settings, railInFrame, isDark)
+        val tramStyles = getLiveDotStyle("tram", settings, isDark)
         val aerialBaseFilter =
             all(baseFilter, get("route_type").cast<NumberValue<EquatableValue>>().eq(const(6)))
         val aerialBearingFilter =
@@ -776,7 +763,6 @@ fun VehicleContextDotLayers(
     source: GeoJsonSource,
     usUnits: Boolean,
     isDark: Boolean,
-    railInFrame: Boolean,
     settings: LabelSettings = LabelSettings(
         route = true,
         trip = true,
@@ -788,7 +774,7 @@ fun VehicleContextDotLayers(
     isVisible: Boolean = true,
     idPrefix: String = "vehicle-context"
 ) {
-    val styles = getLiveDotStyle("context", settings, railInFrame, isDark)
+    val styles = getLiveDotStyle("context", settings, isDark)
 
     val contrastColorProp = if (isDark) "contrastdarkmode" else "contrastlightmode"
     val contrastBearingColorProp = if (isDark) "contrastdarkmodebearing" else "contrastlightmode"
