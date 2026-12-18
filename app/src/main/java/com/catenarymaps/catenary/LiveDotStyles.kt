@@ -39,7 +39,6 @@ data class LiveDotStyle(
 fun getLiveDotStyle(
     category: String,
     settings: LabelSettings,
-    railInFrame: Boolean,
     isDark: Boolean
 ): LiveDotStyle {
     val dotRadius: Expression<DpValue>
@@ -139,10 +138,10 @@ fun getLiveDotStyle(
                 interpolate(
                     linear(),
                     zoom(),
-                    9.0 to if (railInFrame) const(0.4.dp) else const(0.8.dp),
+                    9.0 to const(0.8.dp),
                     14.0 to const(1.0.dp)
                 )
-            dotOpacity = if (railInFrame) const(0.5f) else const(0.8f)
+            dotOpacity = const(0.8f)
             dotStrokeOpacity =
                 interpolate(
                     linear(),
@@ -186,9 +185,9 @@ fun getLiveDotStyle(
                     interpolate(
                         type = linear(),
                         input = zoom(),
-                        9.0 to if (railInFrame) const(0.20f.em) else const(0.25f.em),
-                        11.0 to if (railInFrame) const(0.24f.em) else const(0.3125f.em),
-                        12.0 to if (railInFrame) const(0.3.em) else const(0.4375.em),
+                        9.0 to const(0.25f.em),
+                        11.0 to const(0.3125f.em),
+                        12.0 to const(0.4375.em),
                         13.0 to const(0.5625f.em),
                         15.0 to const(0.6875f.em)
                     )
@@ -203,49 +202,33 @@ fun getLiveDotStyle(
                     )
                 }
             labelTextFont =
-                if (railInFrame) {
-                    if (isDark)
-                        step(
-                            zoom(),
-                            const(listOf("Arimo-Regular")),
-                            12.5 to const(listOf("Arimo-Medium")),
-                            14.0 to const(listOf("Arimo-SemiBold"))
-                        )
-                    else
-                        step(
-                            zoom(),
-                            const(listOf("Arimo-Regular")),
-                            11.8 to const(listOf("Arimo-Medium")),
-                            14.0 to const(listOf("Arimo-SemiBold"))
-                        )
-                } else
-                    step(
-                        zoom(),
-                        const(listOf("Arimo-Medium")),
-                        11.0 to const(listOf("Arimo-SemiBold"))
-                    )
+                step(
+                    zoom(),
+                    const(listOf("Arimo-Medium")),
+                    11.0 to const(listOf("Arimo-SemiBold"))
+                )
             labelRadialOffset = const(0.2f.em)
-            labelIgnorePlacementZoom = if (railInFrame) 12.0 else 10.5
+            labelIgnorePlacementZoom = 10.5
             labelTextOpacity =
                 if (isDark)
                     interpolate(
                         linear(),
                         zoom(),
                         7.9 to const(0.0f),
-                        8.0 to if (railInFrame) const(0.7f) else const(0.85f),
-                        11.0 to if (railInFrame) const(0.70f) else const(0.85f),
-                        12.0 to if (railInFrame) const(0.80f) else const(0.9f),
-                        13.0 to if (railInFrame) const(0.85f) else const(0.95f),
+                        8.0 to const(0.85f),
+                        11.0 to const(0.85f),
+                        12.0 to const(0.9f),
+                        13.0 to const(0.95f),
                     )
                 else
                     interpolate(
                         linear(),
                         zoom(),
                         7.9 to const(0.0f),
-                        8.0 to if (railInFrame) const(0.7f) else const(0.85f),
-                        11.0 to if (railInFrame) const(0.75f) else const(0.85f),
-                        12.0 to if (railInFrame) const(0.85f) else const(0.9f),
-                        13.0 to if (railInFrame) const(0.9f) else const(0.95f),
+                        8.0 to const(0.85f),
+                        11.0 to const(0.85f),
+                        12.0 to const(0.9f),
+                        13.0 to const(0.95f),
                     )
             labelHaloWidth = if (isDark) const(2.0.dp) else const(1.0.dp)
             minLayerDotsZoom = 11F

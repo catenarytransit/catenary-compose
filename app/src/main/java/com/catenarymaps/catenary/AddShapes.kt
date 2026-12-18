@@ -42,7 +42,7 @@ val SHAPES_SOURCES =
     )
 
 @Composable
-fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
+fun AddShapes(layerSettings: AllLayerSettings) {
     val busShapesSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("busshapes"))
     val coachShapesSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("coachshapes"))
     val otherShapesSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("othershapes"))
@@ -88,8 +88,8 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
                 5 to const(0.3f),
                 8 to const(0.5f),
                 11 to const(0.5f),
-                14 to if (railInFrame) const(0.2f) else const(0.30f),
-                16 to if (railInFrame) const(0.3f) else const(0.30f),
+                14 to const(0.30f),
+                16 to const(0.30f),
             ),
         minZoom = 5f,
         visible = coach.shapes
@@ -104,8 +104,8 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
             interpolate(
                 type = linear(),
                 input = zoom(),
-                9 to if (railInFrame) const(0.3.dp) else const(0.4.dp),
-                10 to if (railInFrame) const(0.4.dp) else const(0.6.dp),
+                9 to const(0.4.dp),
+                10 to const(0.6.dp),
                 12 to const(0.8.dp),
                 14 to const(1.4.dp),
                 16 to const(2.0.dp)
@@ -114,13 +114,13 @@ fun AddShapes(layerSettings: AllLayerSettings, railInFrame: Boolean = false) {
             interpolate(
                 type = linear(),
                 input = zoom(),
-                8 to if (railInFrame) const(0.03f) else const(0.15f),
-                9 to if (railInFrame) const(0.03f) else const(0.15f),
-                11 to if (railInFrame) const(0.15f) else const(0.30f),
-                14 to if (railInFrame) const(0.2f) else const(0.30f),
-                16 to if (railInFrame) const(0.3f) else const(0.30f),
+                8 to const(0.15f),
+                9 to const(0.15f),
+                11 to const(0.30f),
+                14 to const(0.30f),
+                16 to const(0.30f),
             ),
-        minZoom = if (railInFrame) 10f else 8f,
+        minZoom = 8f,
         visible = bus.shapes
     )
 
