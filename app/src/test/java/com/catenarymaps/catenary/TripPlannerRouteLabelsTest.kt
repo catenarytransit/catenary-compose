@@ -73,6 +73,17 @@ class TripPlannerRouteLabelsTest {
     }
 
     @Test
+    fun greatNorthernLogoResolvesFromAgencyIdAndName() {
+        val leg = DirectionsLeg("RAIL", chateau = "nationalrailuk", agencyId = "GN", tripShortName = "1A23")
+        assertEquals("GN-logo.svg", leg.routingNationalRailLogo()?.icon)
+        assertEquals("GN-logo.svg", leg.copy(agencyId = null, agencyName = "Great Northern").routingNationalRailLogo()?.icon)
+        assertEquals("https://maps.catenarymaps.org/agencyicons/GN-logo.svg", NationalRailUtils.getAgencyIconUrl("f-networkrail:gn", null))
+        assertEquals("https://maps.catenarymaps.org/agencyicons/GN-logo.svg", NationalRailUtils.getAgencyIconUrl(null, " Great Northern "))
+        assertEquals("GN-logo.svg", NationalRailUtils.logoFile("GN-logo.svg", dark = true))
+        assertEquals("1A23", leg.routingNationalRailTrainNumber())
+    }
+
+    @Test
     fun metroLikeServicesNeverShowOperationalHeadcodes() {
         for (agency in listOf("TW", "ME", "LO", "XR", "EL")) {
             val leg = DirectionsLeg("RAIL", chateau = "nationalrailuk", agencyId = agency, tripShortName = "9A01")
