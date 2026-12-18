@@ -124,4 +124,32 @@ class SingleTripViewModelCachedSnapshotTest {
             instrumentation.runOnMainSync { store.clear() }
         }
     }
+    @Test
+    fun scopedErrorEndsLoadingAndLateInitialTripRecovers() {
+        val identity = RamondaTripIdentity("nationalrailuk", "rail-trip")
+        val selected = CatenaryStackEnum.SingleTrip("nationalrailuk", "rail-trip", null, null, null, null, 2)
+        val snapshots = MutableStateFlow(mapOf(identity to RamondaTripSnapshot(lastError = "Trip not found")))
+        val store = ViewModelStore()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        try {
+            lateinit var model: SingleTripViewModel
+            instrumentation.runOnMainSync {
+                model = SingleTripViewModel(selected, snapshots, subscribeTrip = {}, unsubscribeTrip = {})
+                store.put("rail-error", model)
+            }
+            runBlocking { withTimeout(5_000) { model.isLoading.first { !it } } }
+            assertEquals("Trip not found", model.error.value)
+            val initial = TripDataResponse(
+                trip_id = null, chateau = "nationalrailuk", trip_short_name = "1A23",
+                is_cancelled = false, deleted = false,
+                stoptimes = listOf(TripStoptime(stop_id = "missing-coordinates"))
+            )
+            snapshots.value = mapOf(identity to RamondaTripSnapshot(initial = initial))
+            runBlocking { withTimeout(5_000) { model.error.first { it == null } } }
+            assertEquals("1A23", model.tripData.value?.trip_short_name)
+            assertEquals(1, model.stopTimes.value.size)
+        } finally {
+            instrumentation.runOnMainSync { store.clear() }
+        }
+    }
 }
