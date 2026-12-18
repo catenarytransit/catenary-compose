@@ -23,7 +23,7 @@ internal fun DirectionsLeg.routingOperatorLabel(): String? =
     if (routingShowsRouteName()) null else
         agencyName?.trim()?.takeIf { it.isNotEmpty() }
             ?: NationalRailUtils.getAgencyInfo(routingRailAgencyId(), null)?.name
-            ?: tripShortName?.trim()?.takeIf { it.isNotEmpty() }
+            // The headcode is shown separately; it is not an operator name.
 
 /** GTFS permits an empty short name (notably every named Overground line). */
 internal fun DirectionsLeg.routingRouteNames(preview: Boolean): Pair<String?, String?> {
