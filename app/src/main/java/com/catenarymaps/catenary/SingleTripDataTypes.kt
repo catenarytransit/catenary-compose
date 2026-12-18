@@ -9,8 +9,8 @@ import kotlinx.serialization.Serializable
 data class TripStoptime(
     val name: String? = null,
     val stop_id: String,
-    val longitude: Double,
-    val latitude: Double,
+    val longitude: Double? = null,
+    val latitude: Double? = null,
     val timezone: String? = null,
     val scheduled_arrival_time_unix_seconds: Long? = null,
     val scheduled_departure_time_unix_seconds: Long? = null,
