@@ -2526,7 +2526,6 @@ class MainActivity : ComponentActivity() {
                                                 camera,
                                                 mapSize
                                             )
-                                            }
 
                                             lastQueriedPos = pos
 
