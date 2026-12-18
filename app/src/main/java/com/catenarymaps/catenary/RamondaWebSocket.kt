@@ -392,8 +392,14 @@ open class RamondaConnection internal constructor(
                 val existing = _tripSnapshots.value[identity] ?: RamondaTripSnapshot()
                 val replacement = when (frame.type) {
                     "initial_trip" -> {
-                        val initial =
+                        val initial = try {
                             json.decodeFromJsonElement(TripDataResponse.serializer(), body)
+                        } catch (e: kotlinx.serialization.SerializationException) {
+                            Log.e(TAG, "Unable to decode initial trip for ${identity.chateau}", e)
+                            _tripSnapshots.value = _tripSnapshots.value +
+                                (identity to existing.copy(lastError = "Unable to read trip details"))
+                            return
+                        }
                         if ((initial.trip_id != null && initial.trip_id != identity.trip_id) ||
                             (initial.chateau != null && initial.chateau != identity.chateau)
                         ) return
@@ -410,7 +416,7 @@ open class RamondaConnection internal constructor(
                         val update = json.decodeFromJsonElement(TripRtUpdateData.serializer(), body)
                         if (update.trip_id != null && update.trip_id != identity.trip_id) return
                         if (update.chateau != null && update.chateau != identity.chateau) return
-                        existing.copy(latestUpdate = update, lastError = null)
+                        existing.copy(latestUpdate = update)
                     }
                 }
                 _tripSnapshots.value = _tripSnapshots.value + (identity to replacement)
@@ -421,7 +427,7 @@ open class RamondaConnection internal constructor(
                 if (identity != null && subscriptions.contains(identity)) {
                     val old = _tripSnapshots.value[identity] ?: RamondaTripSnapshot()
                     _tripSnapshots.value = _tripSnapshots.value +
-                            (identity to old.copy(lastError = frame.message))
+                            (identity to old.copy(lastError = frame.message ?: "Trip details could not be loaded"))
                 } else if (identity == null) {
                     _ramondaError.value = frame.message
                 }
