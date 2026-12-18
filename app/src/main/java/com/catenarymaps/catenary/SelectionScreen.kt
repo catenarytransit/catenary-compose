@@ -631,28 +631,52 @@ fun MapSelectionScreen(
         routeLoading = true
         routeFailed = false
         remoteRoutes = emptyList()
-        try {
-            remoteRoutes = withTimeout(6_000L) {
-                ktorClient.get("https://birch.catenarymaps.org/routes_at_point") {
-                    url {
-                        parameters.append("latitude", lookup.latitude.toString())
-                        parameters.append("longitude", lookup.longitude.toString())
-                        parameters.append("zoom", lookup.zoom.toString())
-                        parameters.append("bus", lookup.bus.toString())
-                        parameters.append("local_rail", lookup.localRail.toString())
-                        parameters.append("intercity_rail", lookup.intercityRail.toString())
-                        parameters.append("other", lookup.other.toString())
-                        parameters.append("coach", lookup.coach.toString())
-                    }
-                }.body<List<ServerRouteHit>>()
+        // Publish each successful source independently. A rail timeout must not
+        // discard bus or ferry hits from the same tap, or vice versa.
+        suspend fun collectRoutes(fetch: suspend () -> Unit) {
+            try {
+                withTimeout(6_000L) { fetch() }
+            } catch (e: TimeoutCancellationException) {
+                routeFailed = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("MapSelectionScreen", "Route lookup failed", e)
+                routeFailed = true
             }
-        } catch (e: TimeoutCancellationException) {
-            routeFailed = true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w("MapSelectionScreen", "Route lookup failed", e)
-            routeFailed = true
+        }
+
+        try {
+            kotlinx.coroutines.coroutineScope {
+                if (lookup.needsPointLookup()) launch {
+                    collectRoutes {
+                        val hits = ktorClient.get("https://birch.catenarymaps.org/routes_at_point") {
+                            url {
+                                parameters.append("latitude", lookup.latitude.toString())
+                                parameters.append("longitude", lookup.longitude.toString())
+                                parameters.append("zoom", lookup.zoom.toString())
+                                parameters.append("bus", lookup.bus.toString())
+                                parameters.append("local_rail", lookup.localRail.toString())
+                                parameters.append("intercity_rail", lookup.intercityRail.toString())
+                                parameters.append("other", lookup.other.toString())
+                                parameters.append("coach", lookup.coach.toString())
+                            }
+                        }.body<List<ServerRouteHit>>()
+                        remoteRoutes = remoteRoutes + hits
+                    }
+                }
+                if (lookup.railSegments.isNotEmpty()) launch {
+                    collectRoutes {
+                        for (batch in lookup.railSegments.chunked(64)) {
+                            val hits = ktorClient.post("https://birch.catenarymaps.org/rail_segment_routes") {
+                                contentType(ContentType.Application.Json)
+                                setBody(batch)
+                            }.body<List<RailSegmentRoute>>()
+                            remoteRoutes = remoteRoutes + hits.map { it.asRouteHit() }
+                        }
+                    }
+                }
+            }
         } finally {
             routeLoading = false
         }
@@ -753,7 +777,7 @@ fun MapSelectionScreen(
     val routes =
         (screenData.arrayofoptions + remoteRoutes.map { it.toSelectionOption() })
             .mapNotNull { it.data as? MapSelectionSelector.RouteMapSelector }
-            .distinctBy { "${it.chateau_id}:${it.route_id}" }
+            .distinctBy { it.chateau_id to it.route_id }
 
     val osmStations =
         screenData.arrayofoptions
