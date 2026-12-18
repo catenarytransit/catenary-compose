@@ -623,6 +623,7 @@ fun RouteScreen(
                 description = info.gtfs_desc,
                 isCompact = false,
                 chateauId = screenData.chateau_id,
+                routeId = screenData.route_id,
                 onRouteClick = {},
                 controls = { NavigationControls(onBack = onBack, onHome = onHome) }
             )

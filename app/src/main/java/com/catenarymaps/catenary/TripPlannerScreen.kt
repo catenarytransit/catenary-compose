@@ -154,8 +154,11 @@ internal fun JourneyDetails(
 ) {
     key(journey.identity()) {
         val liveJourney = rememberLiveJourney(journey)
-        val detailLegs = rememberBackgroundValue(liveJourney, emptyList<DirectionsLeg>()) { it.detailLegs() }
-        val transferGroups = remember(liveJourney) { liveJourney.detailLegGroups() }
+        val initialDetails = remember { journey.detailLegs() to journey.detailLegGroups() }
+        // Publish the new leg list and its transfer groups together; never clear the list on a live update.
+        val (detailLegs, transferGroups) = rememberRetainedBackgroundValue(
+            journey.identity(), liveJourney, initialDetails
+        ) { it.detailLegs() to it.detailLegGroups() }
         val state = rememberLazyListState()
         val thresholdPx = with(LocalDensity.current) { 24.dp.toPx() }
         val summaryScroll = remember(planner, state, thresholdPx) {
@@ -1292,32 +1295,34 @@ private fun LegBadge(leg: DirectionsLeg, preview: Boolean = false) {
     }
     val (shortName, longName) = leg.routingRouteNames(preview)
     val label = shortName ?: longName ?: leg.routeId ?: legModeLabel(leg)
-    SelectionRouteBadges(
-        routeIds = listOf(leg.routeId ?: label),
-        textSize = if (preview) 10.sp else 12.sp,
-        compact = preview,
-        resolveRouteInfo = {
-            ResolvedRouteBadgeInfo(
-                leg.routeId ?: label,
-                shortName ?: longName?.takeIf { leg.chateau == "nationalrailuk" }
-                ?: label.takeIf { longName == null && leg.routeId == null },
-                longName,
-                leg.routeColor ?: "2563EB",
-                leg.routeTextColor ?: "FFFFFF",
-                chateauId = leg.chateau
-            )
-        })
+    key(leg.chateau, leg.routeId, shortName, longName, leg.routeColor, leg.routeTextColor) {
+        SelectionRouteBadges(
+            routeIds = listOf(leg.routeId ?: label),
+            textSize = if (preview) 10.sp else 12.sp,
+            compact = preview,
+            resolveRouteInfo = {
+                ResolvedRouteBadgeInfo(
+                    leg.routeId ?: label,
+                    shortName ?: longName?.takeIf { leg.chateau == "nationalrailuk" }
+                    ?: label.takeIf { longName == null && leg.routeId == null },
+                    longName,
+                    leg.routeColor ?: "2563EB",
+                    leg.routeTextColor ?: "FFFFFF",
+                    chateauId = leg.chateau
+                )
+            })
+    }
 }
 
 /** Give the operational headcode priority over the potentially long operator name. */
 @Composable
 private fun JourneyPreviewLegBadge(leg: DirectionsLeg) {
     val trainNumber = leg.routingNationalRailTrainNumber()
-    if (trainNumber == null) {
+    val agency = leg.routingNationalRailLogo()
+    if (trainNumber == null && agency == null) {
         LegBadge(leg, preview = true)
         return
     }
-    val agency = leg.routingNationalRailLogo()
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1332,10 +1337,12 @@ private fun JourneyPreviewLegBadge(leg: DirectionsLeg) {
                     )
                 }
             }
-            FadingBadgeText(trainNumber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            if (trainNumber != null) {
+                FadingBadgeText(trainNumber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            } else LegBadge(leg, preview = true)
         }
         // An unknown operator previously fell back to the headcode itself.
-        if (trainNumber != leg.routingOperatorLabel()) LegBadge(leg, preview = true)
+        if (trainNumber != null && trainNumber != leg.routingOperatorLabel()) LegBadge(leg, preview = true)
     }
 }
 
@@ -1369,8 +1376,10 @@ private fun JourneyPreview(
 }
 
 @Composable
-internal fun JourneyPreviewContent(journey: DirectionsItinerary, streetUsUnits: Boolean) {
-    val preview = rememberBackgroundValue(journey, null as Pair<List<DirectionsLeg>, PreviewTimeGroups>?) {
+internal fun JourneyPreviewContent(
+    journey: DirectionsItinerary, streetUsUnits: Boolean, stableIdentity: String = journey.identity()
+) {
+    val preview = rememberRetainedBackgroundValue(stableIdentity, journey, null as Pair<List<DirectionsLeg>, PreviewTimeGroups>?) {
         it.previewLegs() to it.previewTimeGroups()
     }
     val visible = preview?.first ?: journey.legs
@@ -1637,7 +1646,7 @@ private fun JourneyLegDetails(
     transfer: JourneyTransferFocus? = null,
     onOpenTransfer: () -> Unit = {}
 ) {
-    var expanded by remember(leg) { mutableStateOf(false) }
+    var expanded by remember(leg.ramondaIdentity(), leg.from?.stopId, leg.to?.stopId) { mutableStateOf(false) }
     val shortenStationSuffix = remember(leg) {
         shouldShortenTrainStationStops(
             leg.routeType,
@@ -1672,7 +1681,7 @@ private fun JourneyLegDetails(
             )
         ) {
             if (leg.street) {
-                val distance = rememberBackgroundValue(leg to transfer, null as Result<Double?>?) { (streetLeg, focus) ->
+                val distance = rememberRetainedBackgroundValue(Unit, leg to transfer, null as Result<Double?>?) { (streetLeg, focus) ->
                     Result.success(if (focus != null) focus.distanceMeters() else directionsDistance(streetLeg))
                 }
                 val samePlatform = transfer?.samePlatform == true
@@ -1720,6 +1729,11 @@ private fun JourneyLegDetails(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        leg.routingNationalRailLogo()?.let { info ->
+                            info.icon?.let { icon ->
+                                AgencyIcon(icon, info.name, Modifier.align(Alignment.CenterVertically).width(24.dp).height(14.dp))
+                            }
+                        }
                         Box(Modifier.align(Alignment.CenterVertically)) { LegBadge(leg) }
                         leg.routingDetailTripNumber()?.let { tripShortName ->
                             Text(

@@ -47,6 +47,8 @@ fun RouteHeading(
     routeClickable: Boolean = false,
     headsign: String? = null,
     onRouteClick: (() -> Unit)? = null,
+    agencyId: String? = null,
+    routeId: String? = null,
     controls: @Composable () -> Unit = {}
 ) {
     if (isCompact) {
@@ -107,8 +109,18 @@ fun RouteHeading(
                         !shortName.isNullOrEmpty() &&
                         (shortName.startsWith("IR") || shortName.startsWith("IC") || shortName == "EC")
                 val isNationalRail = chateauId == "nationalrailuk"
-                val isLondonOverground = shortName?.startsWith("LO-") == true
-                val isElizabethLine = shortName == "XR-ELIZABETH"
+                val railLeg = if (isNationalRail) DirectionsLeg(
+                    mode = "RAIL", chateau = chateauId, agencyId = agencyId, agencyName = agencyName,
+                    routeId = routeId ?: shortName, routeShortName = shortName, routeLongName = longName,
+                    tripShortName = tripShortName
+                ) else null
+                val namedNationalRailRoute = railLeg?.routingShowsRouteName() == true
+                val railLogo = railLeg?.routingNationalRailLogo()
+                val shownTripName = if (railLeg != null) railLeg.routingNationalRailTrainNumber() else tripShortName
+                val displayedAgency = if (railLeg != null)
+                    railLogo?.name ?: agencyName?.takeIf { it.isNotBlank() }
+                        ?: railLeg.routingOperatorLabel()?.takeUnless { it == shownTripName }
+                else agencyName
 
                 val isDbFernverkehr = chateauId == "deutschland" &&
                         (agencyName == "DB Fernverkehr AG" || agencyName == "DB Fernverkehr (Codesharing)")
@@ -127,7 +139,13 @@ fun RouteHeading(
                 // This logic mirrors your original nesting but separates layout from logic
                 var iconComposable: (@Composable () -> Unit)? = null
 
-                if (isRatp) {
+                if (railLogo?.icon != null) {
+                    val icon = requireNotNull(railLogo.icon)
+                    val name = railLogo.name
+                    iconComposable = {
+                        AgencyIcon(icon, name, Modifier.width(40.dp).height(24.dp).padding(end = 8.dp))
+                    }
+                } else if (isRatp) {
                     val iconUrl = RatpUtils.getRatpIconUrl(shortName)
                     if (iconUrl != null) {
                         iconComposable = {
@@ -206,7 +224,7 @@ fun RouteHeading(
                         Spacer(modifier = Modifier.width(8.dp))
                     }
                 } else if (!isDbFernverkehr && !shortName.isNullOrBlank() &&
-                    (!isNationalRail || isLondonOverground || isElizabethLine) &&
+                    (!isNationalRail || namedNationalRailRoute) &&
                     chateauId != "metrolinktrains"
                 ) {
                     val isSBahn = (chateauId == "vbb" || chateauId == "deutschland") &&
@@ -241,9 +259,9 @@ fun RouteHeading(
                     val routeText = buildAnnotatedString {
 
                         // Part A: Short Name (Only if no icon was displayed)
-                        if (iconComposable == null &&
+                        if ((iconComposable == null || (isNationalRail && railLogo != null)) &&
                             (!shortName.isNullOrBlank() || isDbFernverkehr) &&
-                            (!isNationalRail || isLondonOverground || isElizabethLine)
+                            (!isNationalRail || namedNationalRailRoute)
                         ) {
                             withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
                                 if (isDbFernverkehr && dbDisplayName != null) {
@@ -257,12 +275,11 @@ fun RouteHeading(
 
                         // Part B: Long Name
                         if (!longName.isNullOrBlank() && chateauId != "metrolinktrains") {
-                            val hasTo = longName.contains(" to ", ignoreCase = true)
                             val shouldShow =
                                 when {
                                     chateauId == "viarail" -> true
                                     !isNationalRail -> true
-                                    else -> !hasTo || isLondonOverground || isElizabethLine
+                                    else -> namedNationalRailRoute
                                 }
 
                             if (shouldShow) {
@@ -271,12 +288,12 @@ fun RouteHeading(
                         }
 
                         // Part C: Trip Short Name
-                        if (tripShortName != null && !isDbFernverkehr) {
+                        if (shownTripName != null && !isDbFernverkehr) {
                             // Ensure visual separation if we have previous text
                             if (length > 0) append(" ")
 
                             withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                                append(tripShortName)
+                                append(shownTripName)
                             }
                         }
                     }
@@ -300,8 +317,8 @@ fun RouteHeading(
                     }
                 }
 
-                if (!agencyName.isNullOrBlank()) {
-                    Text(text = agencyName ?: "", style = MaterialTheme.typography.titleMedium)
+                if (!displayedAgency.isNullOrBlank()) {
+                    Text(text = displayedAgency, style = MaterialTheme.typography.titleMedium)
                 }
 
                 if (isDbFernverkehr && !shortName.isNullOrBlank()) {

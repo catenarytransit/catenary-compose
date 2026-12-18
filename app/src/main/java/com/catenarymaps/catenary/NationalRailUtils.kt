@@ -3,8 +3,12 @@ package com.catenarymaps.catenary
 object NationalRailUtils {
     private val routeNameAgencies = setOf("TW", "ME", "LO", "XR", "HX")
 
+    internal fun normalizeAgencyId(agencyId: String?): String? =
+        agencyId?.trim()?.takeIf { it.isNotEmpty() }?.substringAfterLast(':')
+            ?.trim()?.uppercase(java.util.Locale.ROOT)?.let { if (it == "EL") "XR" else it }
+
     fun showsRouteName(chateau: String?, agencyId: String?): Boolean =
-        chateau != "nationalrailuk" || agencyId in routeNameAgencies
+        chateau != "nationalrailuk" || normalizeAgencyId(agencyId) in routeNameAgencies
 
     data class AgencyInfo(val name: String, val icon: String?)
 
@@ -20,7 +24,7 @@ object NationalRailUtils {
             "VT" to AgencyInfo("Avanti West Coast", null),
             "HT" to AgencyInfo("Hull Trains", null),
             "GN" to AgencyInfo("Great Northern", null),
-            "TL" to AgencyInfo("Thameslink", null),
+            "TL" to AgencyInfo("Thameslink", "ThamesLink.svg"),
             "LO" to AgencyInfo("London Overground", "uk-london-overground.svg"),
             "AW" to AgencyInfo("Transport for Wales", null),
             "SR" to AgencyInfo("ScotRail", null),
@@ -32,25 +36,24 @@ object NationalRailUtils {
             "XR" to
                     AgencyInfo(
                         "Elizabeth Line",
-                        "Elizabeth_line_roundel.svg"
+                        "Elizabeth_line_roundel.png"
                     ) // Elizabeth Line usually XR or EL
         )
 
     private val NAME_MAP =
         mapOf(
             "gwr" to AgencyInfo("Great Western Railway", "GreaterWesternRailway.svg"),
+            "first greater western" to AgencyInfo("Great Western Railway", "GreaterWesternRailway.svg"),
+            "first greater western ltd" to AgencyInfo("Great Western Railway", "GreaterWesternRailway.svg"),
+            "great western railway (gwr)" to AgencyInfo("Great Western Railway", "GreaterWesternRailway.svg"),
             "london overground" to
                     AgencyInfo("London Overground", "uk-london-overground.svg"),
             "c2c" to AgencyInfo("c2c", "c2c_logo.svg"),
-            "elizabeth line" to AgencyInfo("Elizabeth Line", "Elizabeth_line_roundel.svg")
+            "elizabeth line" to AgencyInfo("Elizabeth Line", "Elizabeth_line_roundel.png")
         )
 
     fun getAgencyInfo(agencyId: String?, agencyName: String?): AgencyInfo? {
-        if (agencyId != null) {
-            AGENCY_MAP[agencyId]?.let {
-                return it
-            }
-        }
+        normalizeAgencyId(agencyId)?.let { AGENCY_MAP[it] }?.let { return it }
         if (agencyName != null) {
             val name = agencyName.trim()
             NAME_MAP[name.lowercase()]?.let { return it }
@@ -59,6 +62,9 @@ object NationalRailUtils {
         }
         return null
     }
+
+    internal fun logoFile(iconName: String, dark: Boolean): String =
+        if (dark && iconName == "GreaterWesternRailway.svg") "GreaterWesternRailwayBrighter.svg" else iconName
 
     fun getAgencyIconUrl(agencyId: String?, agencyName: String?): String? {
         val info = getAgencyInfo(agencyId, agencyName)

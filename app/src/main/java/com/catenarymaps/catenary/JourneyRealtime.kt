@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import java.time.Instant
 import kotlin.math.abs
 
@@ -29,7 +30,7 @@ internal fun rememberLiveJourney(journey: DirectionsItinerary): DirectionsItiner
         onDispose { subscriptions.forEach(RamondaWebSocket::unsubscribe) }
     }
     val snapshots by RamondaWebSocket.tripSnapshots.collectAsState()
-    return journey.withRamonda(snapshots)
+    return remember(journey, snapshots) { journey.withRamonda(snapshots) }
 }
 
 internal fun directionsDelaySeconds(current: String?, scheduled: String?): Long? {
@@ -174,6 +175,11 @@ internal fun DirectionsItinerary.withRamonda(
             )
         }
         leg.copy(
+            agencyId = leg.agencyId?.takeIf { it.isNotBlank() } ?: initial?.agency_id?.takeIf { it.isNotBlank() } ?: leg.agencyId,
+            agencyName = leg.agencyName?.takeIf { it.isNotBlank() } ?: initial?.agency_name?.takeIf { it.isNotBlank() } ?: leg.agencyName,
+            tripShortName = leg.tripShortName?.takeIf { it.isNotBlank() } ?: initial?.trip_short_name?.takeIf { it.isNotBlank() } ?: leg.tripShortName,
+            routeShortName = leg.routeShortName?.takeIf { it.isNotBlank() } ?: initial?.route_short_name?.takeIf { it.isNotBlank() } ?: leg.routeShortName,
+            routeLongName = leg.routeLongName?.takeIf { it.isNotBlank() } ?: initial?.route_long_name?.takeIf { it.isNotBlank() } ?: leg.routeLongName,
             from = boardLocation, to = alightLocation,
             fromPlatform = boardRt?.rt_platform_string ?: board?.rt_platform_string
             ?: leg.fromPlatform,
@@ -189,6 +195,7 @@ internal fun DirectionsItinerary.withRamonda(
             cancelled = initial?.is_cancelled == true || initial?.deleted == true || leg.cancelled
         )
     }
+    if (revised == legs) return this
     val firstTransit = legs.indexOfFirst { !it.street }
     val lastTransit = legs.indexOfLast { !it.street }
     val start = if (firstTransit == 0) revised.firstOrNull()?.startTime ?: startTime else startTime
@@ -198,7 +205,7 @@ internal fun DirectionsItinerary.withRamonda(
         startTime = start,
         endTime = end,
         // The top-line duration is recomputed for updated station departures.
-        duration = null,
+        duration = if (start == startTime && end == endTime) duration else null,
         legs = revised
     )
 }

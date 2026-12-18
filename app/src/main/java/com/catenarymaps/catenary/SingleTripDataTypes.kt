@@ -86,6 +86,8 @@ data class TripDataResponse(
     val connectingRoutes: Map<String, Map<String, ConnectingRoute>>? = null,
     @SerialName("connections_per_stop")
     val connectionsPerStop: Map<String, Map<String, List<String>>>? = null,
+    val agency_id: String? = null,
+    val agency_name: String? = null,
 )
 
 // --- Data class for get_trip_information_rt_update ---
