@@ -96,6 +96,13 @@ class JourneyTripInfoTest {
         assertNull(noDate.start_date)
         assertNull(noDate.start_time)
         assertEquals("loop", noDate.trip_id)
+        val blank = leg.copy(routeId = "", tripStartDate = "", tripStartTime = "")
+        val navigation = blank.singleTripInfo()!!
+        assertEquals(
+            blank.ramondaIdentity(),
+            RamondaTripIdentity(navigation.chateau_id, navigation.trip_id!!,
+                navigation.route_id, navigation.start_date, navigation.start_time)
+        )
         for (incomplete in listOf(
             leg.copy(startTime = "invalid"),
             leg.copy(endTime = null),
@@ -169,6 +176,7 @@ class JourneyTripInfoTest {
         val shape = listOf(Position(0.0, 0.0), Position(0.01, 0.0))
         val expected = listOf(JourneyShapeSection(shape, false))
         assertEquals(expected, journeyShapeSections(shape, shape, null))
+        assertEquals(expected, journeyShapeSections(shape, listOf(null, shape.last()), JourneyTripRange(0, 1)))
         assertEquals(expected, journeyShapeSections(shape, shape, JourneyTripRange(0, 2)))
         assertEquals(expected, journeyShapeSections(
             shape, listOf(shape.first(), Position(1.0, 1.0)), JourneyTripRange(0, 1)
