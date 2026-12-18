@@ -192,6 +192,16 @@ class TripPlannerPresentationTest {
     }
 
     @Test
+    fun nationalRailHeadcodesReserveRoomForOperatorLogo() {
+        val gwr = DirectionsLeg("RAIL", duration = 60.0, chateau = "nationalrailuk", agencyId = "GW", tripShortName = "1A23")
+        val overground = gwr.copy(agencyId = "LO", duration = 3600.0)
+        val legs = listOf(gwr, overground)
+        assertEquals(listOf(68f, 48f), timelineSegmentMinimums(legs))
+        assertEquals(68f, timelineWeights(legs, 220f)[0], 0.01f)
+        assertEquals(listOf(48f, 48f), timelineSegmentMinimums(listOf(gwr.copy(tripShortName = null), overground)))
+    }
+
+    @Test
     fun durationAllocationReservesAnIconForShortLegs() {
         val legs =
             listOf(DirectionsLeg("WALK", duration = 1.0), DirectionsLeg("RAIL", duration = 7200.0))

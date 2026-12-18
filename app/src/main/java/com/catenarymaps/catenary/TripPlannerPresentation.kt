@@ -116,7 +116,11 @@ internal fun timelineTransferVisibilitySeconds(legs: List<DirectionsLeg>, index:
 internal fun timelineSegmentMinimums(
     legs: List<DirectionsLeg>, minimum: Float = 48f, transferWalkMinimum: Float = 28f
 ): List<Float> = legs.indices.map { index ->
-    if (isTimelineWalkingTransfer(legs, index)) transferWalkMinimum else minimum
+    when {
+        isTimelineWalkingTransfer(legs, index) -> transferWalkMinimum
+        legs[index].routingNationalRailLogo() != null -> maxOf(minimum, 68f)
+        else -> minimum
+    }
 }
 
 /** Reserve icon space, then distribute the remaining width proportionally by duration. */

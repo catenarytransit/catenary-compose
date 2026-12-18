@@ -292,7 +292,11 @@ internal fun FadingBadgeText(
 }
 
 @Composable
-fun AgencyIcon(iconName: String, contentDescription: String?) {
+fun AgencyIcon(
+    iconName: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier.size(12.dp).padding(end = 4.dp)
+) {
     val context = LocalContext.current
     val imageLoader =
         remember(context) {
@@ -308,8 +312,6 @@ fun AgencyIcon(iconName: String, contentDescription: String?) {
                 .build(),
         imageLoader = imageLoader,
         contentDescription = contentDescription,
-        modifier = Modifier
-            .size(12.dp)
-            .padding(end = 4.dp)
+        modifier = modifier
     )
 }

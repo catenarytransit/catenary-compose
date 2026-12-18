@@ -52,9 +52,10 @@ object NationalRailUtils {
             }
         }
         if (agencyName != null) {
-            NAME_MAP[agencyName.trim().lowercase()]?.let {
-                return it
-            }
+            val name = agencyName.trim()
+            NAME_MAP[name.lowercase()]?.let { return it }
+            AGENCY_MAP.values.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?.let { return it }
         }
         return null
     }

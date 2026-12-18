@@ -51,6 +51,41 @@ class TripPlannerRouteLabelsTest {
     }
 
     @Test
+    fun nationalRailHeadcodeAndLogoRemainSeparateFromOperatorLabel() {
+        val leg = DirectionsLeg(
+            mode = "RAIL", chateau = "nationalrailuk", agencyId = "GW",
+            agencyName = "Great Western Railway", tripShortName = " 1A23 "
+        )
+        assertEquals("1A23", leg.routingNationalRailTrainNumber())
+        assertEquals("1A23", leg.routingDetailTripNumber())
+        assertEquals("Great Western Railway", leg.routingOperatorLabel())
+        assertEquals("GreaterWesternRailway.svg", leg.routingNationalRailLogo()?.icon)
+        assertEquals("GreaterWesternRailway.svg", leg.copy(agencyId = null).routingNationalRailLogo()?.icon)
+        assertNull(leg.copy(tripShortName = " ").routingNationalRailLogo())
+        assertNull(leg.copy(chateau = "schweiz").routingNationalRailLogo())
+        assertEquals("1A23", leg.copy(chateau = "schweiz").routingDetailTripNumber())
+        val noLogo = leg.copy(agencyId = "TL", agencyName = "Thameslink")
+        assertEquals("1A23", noLogo.routingNationalRailTrainNumber())
+        assertNull(noLogo.routingNationalRailLogo())
+    }
+
+    @Test
+    fun metroLikeServicesNeverShowOperationalHeadcodes() {
+        for (agency in listOf("TW", "ME", "LO", "XR", "EL")) {
+            val leg = DirectionsLeg("RAIL", chateau = "nationalrailuk", agencyId = agency, tripShortName = "9A01")
+            assertTrue(leg.routingShowsRouteName())
+            assertNull(leg.routingNationalRailTrainNumber())
+            assertNull(leg.routingDetailTripNumber())
+            assertNull(leg.routingNationalRailLogo())
+        }
+        val byName = DirectionsLeg("RAIL", chateau = "nationalrailuk", agencyName = "Elizabeth Line", tripShortName = "9A01")
+        assertNull(byName.routingDetailTripNumber())
+        assertEquals("9A01", byName.copy(agencyName = null, agencyId = "HX").routingDetailTripNumber())
+        val overground = byName.copy(agencyName = null, routeId = "LO-WINDRUSH")
+        assertNull(overground.routingNationalRailTrainNumber())
+    }
+
+    @Test
     fun timelineRemovesOnlyTrailingLineAndBranchWords() {
         assertEquals("Elizabeth", timelineRouteName("Elizabeth Line"))
         assertEquals("Red", timelineRouteName(" Red BRANCH "))

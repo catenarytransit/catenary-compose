@@ -8,9 +8,10 @@ internal fun timelineRouteName(name: String): String =
 
 /** National Rail uses operator names except for networks with named lines. */
 private fun DirectionsLeg.routingRailAgencyId(): String? =
-    agencyId?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(java.util.Locale.ROOT)
+    (agencyId?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(java.util.Locale.ROOT)
         ?: routeId?.substringBefore('-')?.substringBefore('_')
-            ?.takeIf { it in NationalRailUtils.KNOWN_AGENCIES || it in setOf("TW", "ME", "HX") }
+            ?.takeIf { it in NationalRailUtils.KNOWN_AGENCIES || it in setOf("TW", "ME", "HX", "EL") })
+        ?.let { if (it == "EL") "XR" else it }
 
 internal fun DirectionsLeg.routingShowsRouteName(): Boolean =
     NationalRailUtils.showsRouteName(chateau, routingRailAgencyId()) ||
@@ -30,3 +31,25 @@ internal fun DirectionsLeg.routingRouteNames(preview: Boolean): Pair<String?, St
         ?.let { if (preview) timelineRouteName(it) else it }?.takeIf { it.isNotEmpty() }
     return name(routeShortName) to name(routeLongName)
 }
+
+/** Metro-like National Rail services use their line names instead of operational headcodes. */
+private val metroLikeRailAgencies = setOf("TW", "ME", "LO", "XR")
+private val metroLikeRailAgencyNames = setOf(
+    "tyne and wear metro", "merseyrail", "london overground", "elizabeth line"
+)
+
+internal fun DirectionsLeg.routingNationalRailTrainNumber(): String? =
+    if (street || chateau != "nationalrailuk" ||
+        routingRailAgencyId() in metroLikeRailAgencies ||
+        agencyName?.trim()?.lowercase(java.util.Locale.ROOT) in metroLikeRailAgencyNames
+    ) null else tripShortName?.trim()?.takeIf { it.isNotEmpty() }
+
+internal fun DirectionsLeg.routingNationalRailLogo(): NationalRailUtils.AgencyInfo? =
+    if (routingNationalRailTrainNumber() == null) null else
+        NationalRailUtils.getAgencyInfo(routingRailAgencyId(), agencyName)?.takeIf { it.icon != null }
+
+/** Keep existing trip-short-name behavior outside the National Rail feed. */
+internal fun DirectionsLeg.routingDetailTripNumber(): String? =
+    (if (chateau == "nationalrailuk") routingNationalRailTrainNumber()
+    else tripShortName?.trim()?.takeIf { it.isNotEmpty() })
+        ?.takeUnless { it == routingOperatorLabel() }

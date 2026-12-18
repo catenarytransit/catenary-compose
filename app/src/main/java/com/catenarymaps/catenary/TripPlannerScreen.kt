@@ -1309,6 +1309,36 @@ private fun LegBadge(leg: DirectionsLeg, preview: Boolean = false) {
         })
 }
 
+/** Give the operational headcode priority over the potentially long operator name. */
+@Composable
+private fun JourneyPreviewLegBadge(leg: DirectionsLeg) {
+    val trainNumber = leg.routingNationalRailTrainNumber()
+    if (trainNumber == null) {
+        LegBadge(leg, preview = true)
+        return
+    }
+    val agency = leg.routingNationalRailLogo()
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            agency?.let { info ->
+                info.icon?.let { icon ->
+                    AgencyIcon(
+                        iconName = icon,
+                        contentDescription = info.name,
+                        modifier = Modifier.width(22.dp).height(12.dp)
+                    )
+                }
+            }
+            FadingBadgeText(trainNumber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        // An unknown operator previously fell back to the headcode itself.
+        if (trainNumber != leg.routingOperatorLabel()) LegBadge(leg, preview = true)
+    }
+}
+
 @Composable
 private fun JourneyPreview(
     journey: DirectionsItinerary,
@@ -1424,7 +1454,7 @@ internal fun JourneyPreviewContent(journey: DirectionsItinerary, streetUsUnits: 
                                     Modifier
                                         .fillMaxWidth()
                                         .padding(top = 2.dp, end = 4.dp)
-                                ) { LegBadge(leg, preview = true) }
+                                ) { JourneyPreviewLegBadge(leg) }
                             }
                         }
                     }
@@ -1691,9 +1721,7 @@ private fun JourneyLegDetails(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Box(Modifier.align(Alignment.CenterVertically)) { LegBadge(leg) }
-                        leg.tripShortName?.takeIf {
-                            it.isNotBlank() && it.trim() != leg.routingOperatorLabel()
-                        }?.let { tripShortName ->
+                        leg.routingDetailTripNumber()?.let { tripShortName ->
                             Text(
                                 tripShortName,
                                 modifier = Modifier.align(Alignment.CenterVertically),
