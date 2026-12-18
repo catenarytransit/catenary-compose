@@ -72,7 +72,7 @@ public abstract class BuildRustRealtime extends DefaultTask {
             spec.environment("CARGO_TARGET_DIR", cargoTarget.getAbsolutePath());
             spec.commandLine(getCargoExecutable().get(), "ndk",
                     "-t", "arm64-v8a", "-t", "armeabi-v7a", "-t", "x86_64", "-t", "x86",
-                    "-p", getAndroidApi().get().toString(),
+                    "--platform", getAndroidApi().get().toString(),
                     "-o", output.getAbsolutePath(), "build", "--release");
         }).assertNormalExitValue();
     }
