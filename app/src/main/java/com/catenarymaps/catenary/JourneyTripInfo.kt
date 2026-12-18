@@ -27,12 +27,10 @@ data class JourneyTripRange(val from: Int, val to: Int) {
 }
 
 fun DirectionsLeg.singleTripInfo(): CatenaryStackEnum.SingleTrip? {
-    if (street) return null
-    val source = chateau?.takeIf { it.isNotBlank() } ?: return null
-    val trip = tripId?.takeIf { it.isNotBlank() } ?: return null
+    val identity = ramondaIdentity() ?: return null
     return CatenaryStackEnum.SingleTrip(
-        source, trip, routeId, tripStartTime?.takeIf { it.isNotBlank() },
-        tripStartDate?.takeIf { it.isNotBlank() }, null, routeType,
+        identity.chateau, identity.trip_id, identity.route_id, identity.start_time,
+        identity.start_date, null, routeType,
         journeyTripSegment()
     )
 }
