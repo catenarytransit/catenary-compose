@@ -47,4 +47,14 @@ class RailSegmentLookupTest {
         assertEquals(ServerRouteHit("sncb", "IC", "005599", "InterCity", 2), row.asRouteHit())
         assertEquals("515152", row.copy(color = null).asRouteHit().colour)
     }
+
+    @Test fun corridorNamesKeepIdsOnlyForNavigation() {
+        val id = "FR:Line::85c9b33c-99d6-4eb1-9be9-9ace0179c60d:"
+        val row = RailSegmentRoute("fr", id, "P33 · $id")
+        assertEquals("P33", row.asRouteHit().name)
+        assertEquals(id, row.asRouteHit().route_id)
+        assertEquals("Rail", row.copy(name = id).asRouteHit().name)
+        assertEquals("Rail", row.copy(name = " ").asRouteHit().name)
+        assertEquals("P33 · Express", row.copy(name = "P33 · Express").asRouteHit().name)
+    }
 }
