@@ -61,10 +61,13 @@ class TripPlannerRouteLabelsTest {
         assertEquals("Great Western Railway", leg.routingOperatorLabel())
         assertEquals("GreaterWesternRailway.svg", leg.routingNationalRailLogo()?.icon)
         assertEquals("GreaterWesternRailway.svg", leg.copy(agencyId = null).routingNationalRailLogo()?.icon)
-        assertNull(leg.copy(tripShortName = " ").routingNationalRailLogo())
+        assertEquals("GreaterWesternRailway.svg", leg.copy(tripShortName = " ").routingNationalRailLogo()?.icon)
         assertNull(leg.copy(chateau = "schweiz").routingNationalRailLogo())
         assertEquals("1A23", leg.copy(chateau = "schweiz").routingDetailTripNumber())
-        val noLogo = leg.copy(agencyId = "TL", agencyName = "Thameslink")
+        val thameslink = leg.copy(agencyId = "TL", agencyName = "Thameslink")
+        assertEquals("1A23", thameslink.routingNationalRailTrainNumber())
+        assertEquals("ThamesLink.svg", thameslink.routingNationalRailLogo()?.icon)
+        val noLogo = leg.copy(agencyId = "XC", agencyName = "CrossCountry")
         assertEquals("1A23", noLogo.routingNationalRailTrainNumber())
         assertNull(noLogo.routingNationalRailLogo())
     }
@@ -76,13 +79,24 @@ class TripPlannerRouteLabelsTest {
             assertTrue(leg.routingShowsRouteName())
             assertNull(leg.routingNationalRailTrainNumber())
             assertNull(leg.routingDetailTripNumber())
-            assertNull(leg.routingNationalRailLogo())
         }
         val byName = DirectionsLeg("RAIL", chateau = "nationalrailuk", agencyName = "Elizabeth Line", tripShortName = "9A01")
         assertNull(byName.routingDetailTripNumber())
         assertEquals("9A01", byName.copy(agencyName = null, agencyId = "HX").routingDetailTripNumber())
         val overground = byName.copy(agencyName = null, routeId = "LO-WINDRUSH")
         assertNull(overground.routingNationalRailTrainNumber())
+    }
+
+    @Test
+    fun agencyLogosResolveFromNormalizedIdsAliasesAndRoutePrefixes() {
+        val leg = DirectionsLeg("RAIL", chateau = "nationalrailuk", agencyId = " f-networkrail:gw ")
+        assertEquals("GreaterWesternRailway.svg", leg.routingNationalRailLogo()?.icon)
+        assertEquals("GreaterWesternRailway.svg", leg.copy(agencyId = null, agencyName = "First Greater Western Ltd").routingNationalRailLogo()?.icon)
+        assertEquals("GreaterWesternRailway.svg", leg.copy(agencyId = null, routeId = "f-networkrail:GW_London").routingNationalRailLogo()?.icon)
+        assertEquals("GreaterWesternRailwayBrighter.svg", NationalRailUtils.logoFile("GreaterWesternRailway.svg", dark = true))
+        val elizabeth = leg.copy(agencyId = "EL", tripShortName = "9A01")
+        assertEquals("Elizabeth_line_roundel.png", elizabeth.routingNationalRailLogo()?.icon)
+        assertNull(elizabeth.routingNationalRailTrainNumber())
     }
 
     @Test

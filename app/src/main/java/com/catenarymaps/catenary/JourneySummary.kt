@@ -392,7 +392,7 @@ internal fun JourneySummary(
                                     ))).toInt()
                                 layout(preview.width, height) { preview.placeRelative(0, 0) }
                             }) {
-                            JourneyPreviewContent(visibleJourney, streetUsUnits)
+                            JourneyPreviewContent(visibleJourney, streetUsUnits, stableIdentity = identity)
                         }
                     }
                 }

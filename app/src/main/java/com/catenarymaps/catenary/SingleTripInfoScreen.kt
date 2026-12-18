@@ -1005,7 +1005,7 @@ fun SingleTripInfoScreen(
                     .padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.Top
         ) {
-            if (isLoading) {
+            if (isLoading || (tripData == null && error == null)) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Header with Navigation Controls
                     Row(
@@ -1103,7 +1103,9 @@ fun SingleTripInfoScreen(
                     color = data.color ?: "#808080",
                     textColor = data.text_color ?: "#000000",
                     routeType = data.route_type,
-                    agencyName = null, // Not available in TripDataResponse
+                    agencyName = data.agency_name,
+                    agencyId = data.agency_id,
+                    routeId = data.route_id ?: tripSelected.route_id,
                     shortName = data.route_short_name,
                     longName = data.route_long_name,
                     tripShortName = data.trip_short_name,

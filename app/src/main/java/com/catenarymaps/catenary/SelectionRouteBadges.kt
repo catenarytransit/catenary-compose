@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
@@ -291,25 +292,33 @@ internal fun FadingBadgeText(
     )
 }
 
+private object AgencyLogoImages {
+    private var loader: ImageLoader? = null
+
+    @Synchronized
+    fun get(context: android.content.Context): ImageLoader =
+        loader ?: ImageLoader.Builder(context.applicationContext)
+            .components { add(SvgDecoder.Factory()) }
+            .build().also { loader = it }
+}
+
 @Composable
 fun AgencyIcon(
     iconName: String,
     contentDescription: String?,
     modifier: Modifier = Modifier.size(12.dp).padding(end = 4.dp)
 ) {
-    val context = LocalContext.current
-    val imageLoader =
-        remember(context) {
-            ImageLoader.Builder(context)
-                .components { add(SvgDecoder.Factory()) }
-                .build()
-        }
+    val context = LocalContext.current.applicationContext
+    val file = NationalRailUtils.logoFile(iconName, MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+    val imageLoader = remember(context) { AgencyLogoImages.get(context) }
+    val request = remember(context, file) {
+        // Select the decoder from the response: this directory contains both SVG and PNG.
+        ImageRequest.Builder(context)
+            .data("https://maps.catenarymaps.org/agencyicons/$file")
+            .build()
+    }
     AsyncImage(
-        model =
-            ImageRequest.Builder(context)
-                .data("https://maps.catenarymaps.org/agencyicons/$iconName")
-                .decoderFactory(SvgDecoder.Factory())
-                .build(),
+        model = request,
         imageLoader = imageLoader,
         contentDescription = contentDescription,
         modifier = modifier

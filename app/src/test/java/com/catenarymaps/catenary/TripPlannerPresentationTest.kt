@@ -196,9 +196,9 @@ class TripPlannerPresentationTest {
         val gwr = DirectionsLeg("RAIL", duration = 60.0, chateau = "nationalrailuk", agencyId = "GW", tripShortName = "1A23")
         val overground = gwr.copy(agencyId = "LO", duration = 3600.0)
         val legs = listOf(gwr, overground)
-        assertEquals(listOf(68f, 48f), timelineSegmentMinimums(legs))
+        assertEquals(listOf(68f, 68f), timelineSegmentMinimums(legs))
         assertEquals(68f, timelineWeights(legs, 220f)[0], 0.01f)
-        assertEquals(listOf(48f, 48f), timelineSegmentMinimums(listOf(gwr.copy(tripShortName = null), overground)))
+        assertEquals(listOf(68f, 68f), timelineSegmentMinimums(listOf(gwr.copy(tripShortName = null), overground)))
     }
 
     @Test

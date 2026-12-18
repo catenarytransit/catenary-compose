@@ -41,6 +41,32 @@ class JourneyRealtimeTest {
     }
 
     @Test
+    fun ramondaHydratesMissingRailAgencyAndHeadcodeWithoutChangingJourneyIdentity() {
+        val rail = leg().copy(
+            mode = "RAIL", chateau = "nationalrailuk", agencyId = "", tripShortName = null,
+            routeLongName = "", agencyName = null
+        )
+        val initial = json.decodeFromString<TripDataResponse>(
+            """{"trip_id":"shared-trip","agency_id":"GW","agency_name":"Great Western Railway","trip_short_name":"1A23","route_long_name":"London to Bristol","is_cancelled":false,"deleted":false}"""
+        )
+        val journey = DirectionsItinerary(depart, arrive, duration = 1800.0, legs = listOf(rail))
+        val live = journey.withRamonda(mapOf(rail.ramondaIdentity()!! to RamondaTripSnapshot(initial = initial)))
+        val hydrated = live.legs.single()
+        assertEquals("GW", hydrated.agencyId)
+        assertEquals("Great Western Railway", hydrated.routingOperatorLabel())
+        assertEquals("1A23", hydrated.routingDetailTripNumber())
+        assertEquals("GreaterWesternRailway.svg", hydrated.routingNationalRailLogo()?.icon)
+        assertEquals("London to Bristol", hydrated.routeLongName)
+        assertEquals(journey.identity(), live.identity())
+        assertEquals(journey.duration, live.duration)
+        assertSame(journey, journey.withRamonda(emptyMap()))
+        val authoritative = journey.copy(legs = listOf(rail.copy(agencyId = "XC", agencyName = "CrossCountry", tripShortName = "1V42")))
+        val kept = authoritative.withRamonda(mapOf(rail.ramondaIdentity()!! to RamondaTripSnapshot(initial = initial))).legs.single()
+        assertEquals("XC", kept.agencyId)
+        assertEquals("1V42", kept.tripShortName)
+    }
+
+    @Test
     fun sameTripIdInDifferentServiceDaysNeverSharesRealtime() {
         val first = leg()
         val second = leg("20261120")
