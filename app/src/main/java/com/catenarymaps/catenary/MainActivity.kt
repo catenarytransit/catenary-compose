@@ -2451,31 +2451,33 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
-                                // Do not queryRenderedFeatures() on route
-                                // lines: hundreds of intersecting vectors can
-                                // block MapLibre's UI callback.
                                 val visible = layerSettings.value
-                                val routeLookup = if (camera.position.zoom >= 4.0) {
-                                    RouteClickLookup(
-                                        latitude = latlng.latitude,
-                                        longitude = latlng.longitude,
-                                        zoom = camera.position.zoom,
-                                        bus = visible.bus.shapes || visible.bus.labelshapes,
-                                        localRail = visible.localrail.shapes || visible.localrail.labelshapes,
-                                        intercityRail = visible.intercityrail.shapes || visible.intercityrail.labelshapes,
-                                        other = visible.other.shapes || visible.other.labelshapes,
-                                        coach = visible.coach.shapes || visible.coach.labelshapes
-                                    )
-                                } else null
-                                val shouldQueryRoutes = routeLookup != null &&
-                                        (routeLookup.bus || routeLookup.localRail ||
-                                                routeLookup.intercityRail || routeLookup.other ||
-                                                routeLookup.coach)
+                                val shapeLayers = buildSet {
+                                    if (visible.bus.shapes) add(LayersPerCategory.Bus.Shapes)
+                                    if (visible.bus.labelshapes) add(LayersPerCategory.Bus.LabelShapes)
+                                    if (visible.coach.shapes) add(LayersPerCategory.Coach.Shapes)
+                                    if (visible.coach.labelshapes) add(LayersPerCategory.Coach.LabelShapes)
+                                    if (visible.other.shapes) add(LayersPerCategory.Other.Shapes)
+                                    if (visible.other.labelshapes) add(LayersPerCategory.Other.LabelShapes)
+                                    if (visible.other.shapes) add(LayersPerCategory.Other.FerryShapes)
+                                    if (visible.intercityrail.shapes) add(LayersPerCategory.IntercityRail.Shapes)
+                                    if (visible.intercityrail.labelshapes) add(LayersPerCategory.IntercityRail.LabelShapes)
+                                    if (visible.localrail.shapes) add(LayersPerCategory.Metro.Shapes)
+                                    if (visible.localrail.labelshapes) add(LayersPerCategory.Metro.LabelShapes)
+                                    if (visible.localrail.shapes) add(LayersPerCategory.Tram.Shapes)
+                                    if (visible.localrail.labelshapes) add(LayersPerCategory.Tram.LabelShapes)
+                                }
+                                val routeHits = renderedRoutes(
+                                    if (shapeLayers.isEmpty()) emptyList()
+                                    else projection.queryRenderedFeatures(clickRect, shapeLayers)
+                                        .map { it.properties }
+                                )
+                                val routeLookup = routeHits.lookup
 
                                 if (vehicleFeatures.isEmpty() &&
                                     stopFeatures.isEmpty() &&
                                     osmStationFeatures.isEmpty() &&
-                                    !shouldQueryRoutes
+                                    routeHits.hits.isEmpty() && routeLookup == null
                                 ) {
                                     Log.d(
                                         TAG,
@@ -2486,7 +2488,7 @@ class MainActivity : ComponentActivity() {
 
                                 Log.d(
                                     TAG,
-                                    "Found ${vehicleFeatures.size} vehicles, ${stopFeatures.size} stops, ${osmStationFeatures.size} osm stations; routes will be loaded by Birch."
+                                    "Found ${vehicleFeatures.size} vehicles, ${stopFeatures.size} stops, ${osmStationFeatures.size} osm stations, ${routeHits.hits.size} rendered routes."
                                 )
 
                                 // --- Process each feature list ---
@@ -2506,13 +2508,11 @@ class MainActivity : ComponentActivity() {
                                     )
                                 )
 
-                                // The initial sheet contains vehicles/stops.
-                                // Route matches arrive later without replacing
-                                // navigation or blocking the map callback.
-                                if (selectionOptions.isNotEmpty() || shouldQueryRoutes) {
+                                selectionOptions.addAll(routeHits.hits.map { it.toSelectionOption() })
+                                if (selectionOptions.isNotEmpty() || routeLookup != null) {
                                     val newStack =
                                         ArrayDeque(catenaryStack)
-                                    if (selectionOptions.size == 1 && !shouldQueryRoutes) {
+                                    if (selectionOptions.size == 1 && routeLookup == null) {
                                         val option = selectionOptions.first().data
                                         val stackItem = when (option) {
                                             is MapSelectionSelector.StopMapSelector -> {
@@ -2577,7 +2577,7 @@ class MainActivity : ComponentActivity() {
                                             CatenaryStackEnum
                                                 .MapSelectionScreen(
                                                     selectionOptions,
-                                                    routeLookup = if (shouldQueryRoutes) routeLookup else null
+                                                    routeLookup = routeLookup
                                                 )
                                         )
                                     }

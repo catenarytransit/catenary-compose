@@ -26,7 +26,11 @@ import androidx.compose.material.icons.filled.Train
 import androidx.compose.material.icons.filled.Tram
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -620,7 +624,7 @@ fun MapSelectionScreen(
     // A LaunchedEffect is tied to THIS stack screen. Leaving the screen or
     // tapping a different location cancels the request; old hits never appear
     // in the new sheet. Vehicles can render before this network request ends.
-    val lookup = screenData.routeLookup
+    val lookup = screenData.routeLookup?.takeIf { it.railSegments.isNotEmpty() }
     var remoteRoutes by remember(lookup) { mutableStateOf(emptyList<ServerRouteHit>()) }
     var routeLoading by remember(lookup) { mutableStateOf(lookup != null) }
     var routeFailed by remember(lookup) { mutableStateOf(false) }
@@ -632,26 +636,21 @@ fun MapSelectionScreen(
         routeFailed = false
         remoteRoutes = emptyList()
         try {
-            remoteRoutes = withTimeout(6_000L) {
-                ktorClient.get("https://birch.catenarymaps.org/routes_at_point") {
-                    url {
-                        parameters.append("latitude", lookup.latitude.toString())
-                        parameters.append("longitude", lookup.longitude.toString())
-                        parameters.append("zoom", lookup.zoom.toString())
-                        parameters.append("bus", lookup.bus.toString())
-                        parameters.append("local_rail", lookup.localRail.toString())
-                        parameters.append("intercity_rail", lookup.intercityRail.toString())
-                        parameters.append("other", lookup.other.toString())
-                        parameters.append("coach", lookup.coach.toString())
-                    }
-                }.body<List<ServerRouteHit>>()
+            withTimeout(6_000L) {
+                for (batch in lookup.railSegments.chunked(64)) {
+                    val hits = ktorClient.post("https://birch.catenarymaps.org/rail_segment_routes") {
+                        contentType(ContentType.Application.Json)
+                        setBody(batch)
+                    }.body<List<RailSegmentRoute>>()
+                    remoteRoutes = remoteRoutes + hits.map { it.asRouteHit() }
+                }
             }
         } catch (e: TimeoutCancellationException) {
             routeFailed = true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w("MapSelectionScreen", "Route lookup failed", e)
+            Log.w("MapSelectionScreen", "Rail segment lookup failed", e)
             routeFailed = true
         } finally {
             routeLoading = false
@@ -753,7 +752,7 @@ fun MapSelectionScreen(
     val routes =
         (screenData.arrayofoptions + remoteRoutes.map { it.toSelectionOption() })
             .mapNotNull { it.data as? MapSelectionSelector.RouteMapSelector }
-            .distinctBy { "${it.chateau_id}:${it.route_id}" }
+            .distinctBy { it.chateau_id to it.route_id }
 
     val osmStations =
         screenData.arrayofoptions
@@ -929,12 +928,7 @@ fun MapSelectionScreen(
 
         if (routeLoading) {
             item(key = "routes-loading") {
-                Column(modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)) {
-                    Text("Loading routes…", style = MaterialTheme.typography.titleMedium)
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
+                RouteLoadingDots(lookup, retryRouteLookup)
             }
         } else if (routeFailed) {
             item(key = "routes-failed") {
@@ -1055,6 +1049,46 @@ fun MapSelectionScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RouteLoadingDots(lookup: RouteClickLookup?, retry: Int) {
+    var visible by remember(lookup, retry) { mutableStateOf(false) }
+    LaunchedEffect(lookup, retry) {
+        kotlinx.coroutines.delay(120)
+        visible = true
+    }
+    if (!visible) return
+
+    val transition = rememberInfiniteTransition(label = "Loading routes")
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("Loading routes", style = MaterialTheme.typography.titleMedium)
+        repeat(3) { index ->
+            val lift by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = 800
+                        val start = index * 120
+                        0f at start
+                        1f at (start + 160)
+                        0f at (start + 320)
+                    }
+                ),
+                label = "Route dot $index"
+            )
+            Box(
+                Modifier.size(6.dp)
+                    .graphicsLayer { translationY = -4.dp.toPx() * lift }
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+            )
         }
     }
 }
