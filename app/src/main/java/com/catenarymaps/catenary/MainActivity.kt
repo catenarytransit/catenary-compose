@@ -2451,26 +2451,31 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
-                                // Do not queryRenderedFeatures() on route
-                                // lines: hundreds of intersecting vectors can
-                                // block MapLibre's UI callback.
                                 val visible = layerSettings.value
-                                val routeLookup = if (camera.position.zoom >= 4.0) {
+                                // Query only visible intercity layers, never dense bus/ferry lines.
+                                val railLayers = buildSet {
+                                    if (visible.intercityrail.shapes) add(LayersPerCategory.IntercityRail.Shapes)
+                                    if (visible.intercityrail.labelshapes) add(LayersPerCategory.IntercityRail.LabelShapes)
+                                }
+                                val railHits = if (railLayers.isNotEmpty() && camera.position.zoom >= 3.0) {
+                                    projection.queryRenderedFeatures(clickRect, railLayers)
+                                        .map { railSegmentKey(it.properties) }
+                                } else emptyList()
+                                val regular = camera.position.zoom >= 4.0
+                                val routeLookup = if (regular || railHits.any { it != null }) {
                                     RouteClickLookup(
                                         latitude = latlng.latitude,
                                         longitude = latlng.longitude,
                                         zoom = camera.position.zoom,
-                                        bus = visible.bus.shapes || visible.bus.labelshapes,
-                                        localRail = visible.localrail.shapes || visible.localrail.labelshapes,
+                                        bus = regular && (visible.bus.shapes || visible.bus.labelshapes),
+                                        localRail = regular && (visible.localrail.shapes || visible.localrail.labelshapes),
                                         intercityRail = visible.intercityrail.shapes || visible.intercityrail.labelshapes,
-                                        other = visible.other.shapes || visible.other.labelshapes,
-                                        coach = visible.coach.shapes || visible.coach.labelshapes
-                                    )
+                                        other = regular && (visible.other.shapes || visible.other.labelshapes),
+                                        coach = regular && (visible.coach.shapes || visible.coach.labelshapes)
+                                    ).withRailHits(railHits)
                                 } else null
                                 val shouldQueryRoutes = routeLookup != null &&
-                                        (routeLookup.bus || routeLookup.localRail ||
-                                                routeLookup.intercityRail || routeLookup.other ||
-                                                routeLookup.coach)
+                                    (routeLookup.needsPointLookup() || routeLookup.railSegments.isNotEmpty())
 
                                 if (vehicleFeatures.isEmpty() &&
                                     stopFeatures.isEmpty() &&
