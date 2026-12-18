@@ -16,7 +16,10 @@ internal fun DirectionsLeg.ramondaIdentity(): RamondaTripIdentity? {
     if (street) return null
     val source = chateau?.takeIf(String::isNotBlank) ?: return null
     val id = tripId?.takeIf(String::isNotBlank) ?: return null
-    return RamondaTripIdentity(source, id, routeId, tripStartDate, tripStartTime)
+    return RamondaTripIdentity(
+        source, id, routeId?.takeIf(String::isNotBlank),
+        tripStartDate?.takeIf(String::isNotBlank), tripStartTime?.takeIf(String::isNotBlank)
+    )
 }
 
 internal fun DirectionsItinerary.ramondaTrips(): Set<RamondaTripIdentity> =
