@@ -23,7 +23,7 @@ object NationalRailUtils {
             "CH" to AgencyInfo("Chiltern Railways", null),
             "VT" to AgencyInfo("Avanti West Coast", null),
             "HT" to AgencyInfo("Hull Trains", null),
-            "GN" to AgencyInfo("Great Northern", null),
+            "GN" to AgencyInfo("Great Northern", "GN-logo.svg"),
             "TL" to AgencyInfo("Thameslink", "ThamesLink.svg"),
             "LO" to AgencyInfo("London Overground", "uk-london-overground.svg"),
             "AW" to AgencyInfo("Transport for Wales", null),
