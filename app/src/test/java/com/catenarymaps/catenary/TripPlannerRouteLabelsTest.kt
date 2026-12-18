@@ -32,7 +32,8 @@ class TripPlannerRouteLabelsTest {
         assertEquals("Great Western Railway", leg.routingOperatorLabel())
         assertEquals("Great Western Railway", leg.copy(agencyName = "").routingOperatorLabel())
         assertEquals("New Operator", leg.copy(agencyId = "ZZ", agencyName = "New Operator").routingOperatorLabel())
-        assertEquals("1A23", leg.copy(agencyId = "ZZ", agencyName = null).routingOperatorLabel())
+        assertNull(leg.copy(agencyId = "ZZ", agencyName = null).routingOperatorLabel())
+        assertEquals("1A23", leg.copy(agencyId = "ZZ", agencyName = null).routingDetailTripNumber())
         assertNull(leg.copy(chateau = "schweiz").routingOperatorLabel())
     }
 
