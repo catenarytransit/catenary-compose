@@ -1639,7 +1639,7 @@ private fun ConnectionRow(
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun JourneyLegDetails(
+internal fun JourneyLegDetails(
     leg: DirectionsLeg,
     streetUsUnits: Boolean,
     onTripInfo: ((CatenaryStackEnum.SingleTrip) -> Unit)?,
@@ -1724,24 +1724,51 @@ private fun JourneyLegDetails(
                 }
                 ConnectionRow(rail) {
                     LegModeIcon(leg)
-                    FlowRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        leg.routingNationalRailLogo()?.let { info ->
-                            info.icon?.let { icon ->
-                                AgencyIcon(icon, info.name, Modifier.align(Alignment.CenterVertically).width(24.dp).height(14.dp))
+                    val trainNumber = leg.routingNationalRailTrainNumber()
+                    if (trainNumber != null) {
+                        // Match the summary: reserve a line for the headcode before the
+                        // potentially long operator name, even in a narrow map drawer.
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                leg.routingNationalRailLogo()?.let { info ->
+                                    info.icon?.let { icon ->
+                                        AgencyIcon(icon, info.name, Modifier.width(24.dp).height(14.dp))
+                                    }
+                                }
+                                Text(
+                                    trainNumber,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
                             }
+                            if (trainNumber != leg.routingOperatorLabel()) LegBadge(leg)
                         }
-                        Box(Modifier.align(Alignment.CenterVertically)) { LegBadge(leg) }
-                        leg.routingDetailTripNumber()?.let { tripShortName ->
-                            Text(
-                                tripShortName,
-                                modifier = Modifier.align(Alignment.CenterVertically),
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            leg.routingNationalRailLogo()?.let { info ->
+                                info.icon?.let { icon ->
+                                    AgencyIcon(icon, info.name, Modifier.align(Alignment.CenterVertically).width(24.dp).height(14.dp))
+                                }
+                            }
+                            Box(Modifier.align(Alignment.CenterVertically)) { LegBadge(leg) }
+                            leg.routingDetailTripNumber()?.let { tripShortName ->
+                                Text(
+                                    tripShortName,
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            }
                         }
                     }
                 }
