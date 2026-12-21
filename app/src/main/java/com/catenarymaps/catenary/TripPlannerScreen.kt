@@ -1331,6 +1331,8 @@ private fun JourneyPreviewLegBadge(leg: DirectionsLeg) {
         LegBadge(leg, preview = true)
         return
     }
+    // A recognized logo replaces the operator text, but never a named line.
+    val showLabel = agency == null || leg.routingShowsRouteName()
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1347,10 +1349,11 @@ private fun JourneyPreviewLegBadge(leg: DirectionsLeg) {
             }
             if (trainNumber != null) {
                 FadingBadgeText(trainNumber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            } else LegBadge(leg, preview = true)
+            } else if (showLabel) LegBadge(leg, preview = true)
         }
-        // An unknown operator previously fell back to the headcode itself.
-        if (trainNumber != null && trainNumber != leg.routingOperatorLabel()) LegBadge(leg, preview = true)
+        if (showLabel && trainNumber != null && trainNumber != leg.routingOperatorLabel()) {
+            LegBadge(leg, preview = true)
+        }
     }
 }
 
