@@ -1289,8 +1289,16 @@ private fun LegModeIcon(leg: DirectionsLeg, preview: Boolean = false) {
 private fun LegBadge(leg: DirectionsLeg, preview: Boolean = false) {
     if (!leg.routingShowsRouteName()) {
         val label = leg.routingOperatorLabel() ?: legModeLabel(leg)
-        if (preview) FadingBadgeText(label, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        else Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        if (preview) {
+            FadingBadgeText(label, fontSize = 10.sp, fontWeight = FontWeight.Normal)
+        } else {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Normal,
+                color = TripPlannerColors.secondaryContent
+            )
+        }
         return
     }
     val (shortName, longName) = leg.routingRouteNames(preview)
