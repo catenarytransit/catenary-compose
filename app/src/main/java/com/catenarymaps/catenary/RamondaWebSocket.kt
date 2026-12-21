@@ -20,6 +20,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -36,7 +38,9 @@ data class SubscribeTrip(
     val trip_id: String,
     val route_id: String? = null,
     val start_date: String? = null,
-    val start_time: String? = null
+    val start_time: String? = null,
+    val include_vehicle_positions: Boolean = false,
+    val vehicle_id: String? = null
 )
 
 @Serializable
@@ -74,7 +78,10 @@ data class RamondaCommonMessage(
     val message: String? = null,
     @SerialName("request_id") val requestId: String? = null,
     val phase: String? = null,
-    val complete: Boolean = false
+    val complete: Boolean = false,
+    val chateau: String? = null,
+    val query: JsonObject? = null,
+    val vehicles: List<RamondaTrackedVehicle>? = null
 )
 
 data class RamondaTripSnapshot(
@@ -146,6 +153,16 @@ open class RamondaConnection internal constructor(
     // Ramonda permits one nearby job per socket, independently of trip subscriptions.
     private var nearby: NearbyRequest? = null
     private val subscriptions = RamondaSubscriptionRegistry()
+    private val trackingSubscriptions = RamondaSubscriptionRegistry()
+    private val trackingHints = mutableMapOf<RamondaTripIdentity, String?>()
+    private val awaitingInitial = mutableSetOf<RamondaTripIdentity>()
+    private val pendingUpdates = mutableMapOf<RamondaTripIdentity, TripRtUpdateData>()
+    private val physicalSubscriptions = mutableMapOf<RamondaVehicleIdentity, Int>()
+    // Vehicle frames never mutate the arrival snapshot or trigger stop-time merges.
+    private val _tripVehicles = MutableStateFlow<Map<RamondaTripIdentity, VehicleRealtimeData?>>(emptyMap())
+    val tripVehicles = _tripVehicles.asStateFlow()
+    private val _followedVehicles = MutableStateFlow<Map<RamondaVehicleIdentity, VehicleRealtimeData?>>(emptyMap())
+    val followedVehicles = _followedVehicles.asStateFlow()
     private val _tripSnapshots =
         MutableStateFlow<Map<RamondaTripIdentity, RamondaTripSnapshot>>(emptyMap())
     val tripSnapshots: StateFlow<Map<RamondaTripIdentity, RamondaTripSnapshot>> =
@@ -207,7 +224,7 @@ open class RamondaConnection internal constructor(
     }
 
     private fun closeIfIdle() {
-        if (!keepWarm && !subscriptions.isNotEmpty() && nearby == null) {
+        if (!keepWarm && !subscriptions.isNotEmpty() && physicalSubscriptions.isEmpty() && nearby == null) {
             disconnect(socketGeneration, "disconnected")
         }
     }
@@ -237,16 +254,86 @@ open class RamondaConnection internal constructor(
         }
     }
 
+    /** A tracking lease also acquires the normal, independently delivered arrival lease. */
+    fun subscribeTrackedTrip(identity: RamondaTripIdentity, vehicleHint: String? = null) {
+        require(identity.chateau.isNotBlank() && identity.trip_id.isNotBlank())
+        scope.launch {
+            subscriptions.acquire(identity)
+            if (trackingSubscriptions.acquire(identity)) {
+                trackingHints[identity] = vehicleHint?.takeIf(String::isNotBlank)
+                ensureConnection()
+                if (_ramondaStatus.value == "connected") sendSubscribe(identity)
+            }
+        }
+    }
+
+    fun unsubscribeTrackedTrip(identity: RamondaTripIdentity) {
+        scope.launch {
+            if (!trackingSubscriptions.contains(identity)) return@launch
+            val lastTracking = trackingSubscriptions.release(identity)
+            if (lastTracking) {
+                trackingHints.remove(identity)
+                _tripVehicles.value = _tripVehicles.value - identity
+            }
+            if (subscriptions.release(identity)) {
+                _tripSnapshots.value = _tripSnapshots.value - identity
+                if (_ramondaStatus.value == "connected") sendUnsubscribe(identity)
+            } else if (lastTracking && _ramondaStatus.value == "connected") {
+                // A different viewer still needs arrival times.
+                sendSubscribe(identity)
+            }
+            closeIfIdle()
+        }
+    }
+
+    fun subscribeVehicle(identity: RamondaVehicleIdentity) {
+        require(identity.chateau.isNotBlank() && (identity.vehicle_id != null || identity.gtfs_rt_id != null))
+        scope.launch {
+            val count = physicalSubscriptions[identity] ?: 0
+            physicalSubscriptions[identity] = count + 1
+            if (count == 0) {
+                ensureConnection()
+                if (_ramondaStatus.value == "connected") sendVehicle(identity, "subscribe_vehicle")
+            }
+        }
+    }
+
+    fun unsubscribeVehicle(identity: RamondaVehicleIdentity) {
+        scope.launch {
+            val count = physicalSubscriptions[identity] ?: return@launch
+            if (count > 1) {
+                physicalSubscriptions[identity] = count - 1
+                return@launch
+            }
+            physicalSubscriptions.remove(identity)
+            _followedVehicles.value = _followedVehicles.value - identity
+            if (_ramondaStatus.value == "connected") sendVehicle(identity, "unsubscribe_vehicle")
+            closeIfIdle()
+        }
+    }
+
+    private fun sendVehicle(identity: RamondaVehicleIdentity, type: String) {
+        webSocket?.send(json.encodeToString(RamondaVehicleCommand(type, identity.chateau,
+            identity.vehicle_id, identity.gtfs_rt_id)))
+    }
+
     fun unsubscribeTrip(
         chateau: String, tripId: String, routeId: String? = null,
         startDate: String? = null, startTime: String? = null
     ) = unsubscribe(RamondaTripIdentity(chateau, tripId, routeId, startDate, startTime))
 
     private fun sendSubscribe(identity: RamondaTripIdentity) {
-        webSocket?.send(json.encodeToString(identity.subscribe()))
+        awaitingInitial.add(identity)
+        pendingUpdates.remove(identity)
+        webSocket?.send(json.encodeToString(identity.subscribe().copy(
+            include_vehicle_positions = trackingSubscriptions.contains(identity),
+            vehicle_id = trackingHints[identity]
+        )))
     }
 
     private fun sendUnsubscribe(identity: RamondaTripIdentity) {
+        awaitingInitial.remove(identity)
+        pendingUpdates.remove(identity)
         webSocket?.send(
             json.encodeToString(
                 UnsubscribeTrip(
@@ -275,6 +362,7 @@ open class RamondaConnection internal constructor(
                         sendNearby()
                         if (_ramondaStatus.value != "connected") return@launch
                         subscriptions.active().forEach(::sendSubscribe)
+                        physicalSubscriptions.keys.forEach { sendVehicle(it, "subscribe_vehicle") }
                         pingJob?.cancel()
                         pingJob = scope.launch {
                             while (_ramondaStatus.value == "connected") {
@@ -323,11 +411,13 @@ open class RamondaConnection internal constructor(
         pingJob?.cancel()
         pingJob = null
         _ramondaStatus.value = status
+        awaitingInitial.clear()
+        pendingUpdates.clear()
         finishNearby(cause ?: IOException("Ramonda socket disconnected"))
         reconnectJob?.cancel()
         reconnectJob = null
         // Reconnect even between requests while the activity is foregrounded.
-        if (keepWarm || subscriptions.isNotEmpty()) reconnectJob = scope.launch {
+        if (keepWarm || subscriptions.isNotEmpty() || physicalSubscriptions.isNotEmpty()) reconnectJob = scope.launch {
             delay(5_000)
             reconnectJob = null
             ensureConnection()
@@ -367,6 +457,30 @@ open class RamondaConnection internal constructor(
         closeIfIdle()
     }
 
+    private fun acceptVehicleFrame(frame: RamondaCommonMessage) {
+        val chateau = frame.chateau ?: return
+        val query = frame.query ?: return
+        val vehicles = frame.vehicles ?: return
+        val tripQuery = query["Trip"] as? JsonObject
+        if (tripQuery != null) {
+            val params = tripQuery["params"] as? JsonObject ?: return
+            val identity = json.decodeFromJsonElement(RamondaTripIdentity.serializer(),
+                JsonObject(params + ("chateau" to JsonPrimitive(chateau))))
+            if (!trackingSubscriptions.contains(identity)) return
+            // An empty candidate set explicitly removes the highlighted vehicle.
+            val vehicle = vehicles.singleOrNull()?.toRealtimeData(json)
+                ?.takeIf { it.matchesRamondaTrip(identity) }
+            _tripVehicles.value = _tripVehicles.value + (identity to vehicle)
+            return
+        }
+        val vehicleQuery = query["Vehicle"] as? JsonObject ?: return
+        val identity = json.decodeFromJsonElement(RamondaVehicleIdentity.serializer(),
+            JsonObject(vehicleQuery + ("chateau" to JsonPrimitive(chateau))))
+        if (!physicalSubscriptions.containsKey(identity)) return
+        val vehicle = vehicles.singleOrNull()?.toRealtimeData(json)
+        _followedVehicles.value = _followedVehicles.value + (identity to vehicle)
+    }
+
     /** Missing identities are deliberately rejected: guessing is unsafe for multi-trip views. */
     private fun acceptFrame(frame: RamondaCommonMessage) {
         if (frame.type == "nearby_departures" || frame.type == "nearby_departures_error") {
@@ -385,6 +499,7 @@ open class RamondaConnection internal constructor(
             acceptNearbyFrame(frame)
         }
         when (frame.type) {
+            "initial_vehicle", "update_vehicle", "vehicle_trip_changed" -> acceptVehicleFrame(frame)
             "initial_trip", "update_trip" -> {
                 val identity = frame.subscription ?: return
                 if (!subscriptions.contains(identity)) return
@@ -403,19 +518,15 @@ open class RamondaConnection internal constructor(
                         if ((initial.trip_id != null && initial.trip_id != identity.trip_id) ||
                             (initial.chateau != null && initial.chateau != identity.chateau)
                         ) return
-                        existing.copy(
-                            initial = initial,
-                            // Keep a response that preceded the first initial_trip,
-                            // but discard stale RT state when reconnection rehydrates.
-                            latestUpdate = if (existing.initial == null) existing.latestUpdate else null,
-                            lastError = null
-                        )
+                        awaitingInitial.remove(identity)
+                        existing.copy(initial = initial, latestUpdate = pendingUpdates.remove(identity), lastError = null)
                     }
 
                     else -> {
                         val update = json.decodeFromJsonElement(TripRtUpdateData.serializer(), body)
                         if (update.trip_id != null && update.trip_id != identity.trip_id) return
                         if (update.chateau != null && update.chateau != identity.chateau) return
+                        if (identity in awaitingInitial) pendingUpdates[identity] = update
                         existing.copy(latestUpdate = update)
                     }
                 }

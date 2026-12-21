@@ -126,7 +126,9 @@ data class VehicleRealtimeData(
     val occupancy_status: String? = null,
     val occupancy_percentage: Int? = null,
     val vehicle: VehicleRealtimeVehicleInfo? = null,
-    val trip: VehicleRealtimeTripInfo? = null
+    val trip: VehicleRealtimeTripInfo? = null,
+    val route_type: Int? = null,
+    val entity_id: String? = null
 )
 
 @Serializable
