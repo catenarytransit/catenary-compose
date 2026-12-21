@@ -45,6 +45,8 @@ class RamondaConnectionTest {
             """{"type":"nearby_departures","request_id":"$id","phase":"full","complete":true,"data":{}}"""
         )
 
+        fun frame(text: String) = listener.onMessage(this, text)
+
         fun fail() = listener.onFailure(this, IOException("disconnected"), null)
     }
 
@@ -149,6 +151,52 @@ class RamondaConnectionTest {
             assertEquals("next", next.tryReceive().getOrThrow().requestId)
             connection.stopIdleConnection()
             assertTrue(replacement.cancelled)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun vehicleFramesAreIndependentOfArrivalsAndFollowAssignments() = runBlocking {
+        val factory = FakeFactory()
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val connection = RamondaConnection(factory, scope)
+        try {
+            val trip = RamondaTripIdentity("feed", "trip", start_date = "20261221", start_time = "25:00:00")
+            val physical = RamondaVehicleIdentity("feed", "bus", "entity")
+            connection.subscribe(trip)
+            connection.subscribeTrackedTrip(trip, "bus")
+            connection.subscribeVehicle(physical)
+            val socket = factory.sockets.single()
+            socket.open()
+            assertTrue(socket.sent.any { it.contains("\"include_vehicle_positions\":true") })
+            assertTrue(socket.sent.any { it.contains("subscribe_vehicle") })
+            socket.frame("""{"type":"update_trip","subscription":{"chateau":"feed","trip_id":"trip","start_date":"20261221","start_time":"25:00:00"},"data":{"timestamp":123,"stoptimes":[]}}""")
+            val arrivals = connection.tripSnapshots.value[trip]
+            assertEquals(123L, arrivals?.latestUpdate?.timestamp)
+            val directQuery = """{"Vehicle":{"vehicle_id":"bus","gtfs_rt_id":"entity"}}"""
+            val tripQuery = """{"Trip":{"params":{"trip_id":"trip","start_date":"20261221","start_time":"25:00:00"},"vehicle_id":"bus"}}"""
+            val deadhead = """[{"entity_id":"entity","position":{"vehicle":{"id":"bus","wheelchair_accessible":1},"route_type":3,"occupancy_status":2,"position":{"latitude":34.0,"longitude":-118.0},"trip":null}}]"""
+            val assigned = """[{"entity_id":"entity","position":{"vehicle":{"id":"bus"},"route_type":3,"trip":{"trip_id":"trip","start_date":"2026-12-21","start_time":"25:00:00","schedule_relationship":"Scheduled"}}}]"""
+            socket.frame("""{"type":"initial_vehicle","chateau":"feed","query":$directQuery,"vehicles":$deadhead}""")
+            assertEquals("2", connection.followedVehicles.value[physical]?.occupancy_status)
+            assertNull(connection.followedVehicles.value[physical]?.assignedTrip("feed"))
+            socket.frame("""{"type":"vehicle_trip_changed","chateau":"feed","query":$directQuery,"vehicles":$assigned}""")
+            assertEquals("20261221", connection.followedVehicles.value[physical]?.assignedTrip("feed")?.start_date)
+            socket.frame("""{"type":"update_vehicle","chateau":"feed","query":$tripQuery,"vehicles":$assigned}""")
+            assertEquals("entity", connection.tripVehicles.value[trip]?.entity_id)
+            assertEquals(arrivals, connection.tripSnapshots.value[trip])
+            socket.frame("""{"type":"update_vehicle","chateau":"feed","query":$tripQuery,"vehicles":[]}""")
+            assertTrue(connection.tripVehicles.value.containsKey(trip))
+            assertNull(connection.tripVehicles.value[trip])
+            connection.unsubscribeTrackedTrip(trip)
+            assertTrue(connection.tripSnapshots.value.containsKey(trip))
+            socket.frame("""{"type":"update_vehicle","chateau":"feed","query":$tripQuery,"vehicles":$assigned}""")
+            assertFalse(connection.tripVehicles.value.containsKey(trip))
+            connection.unsubscribe(trip)
+            assertFalse(socket.cancelled)
+            connection.unsubscribeVehicle(physical)
+            assertTrue(socket.cancelled)
         } finally {
             scope.cancel()
         }

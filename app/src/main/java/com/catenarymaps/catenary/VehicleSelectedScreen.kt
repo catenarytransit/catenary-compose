@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import org.maplibre.compose.expressions.ast.Expression
+import org.maplibre.compose.expressions.value.BooleanValue
+import org.maplibre.compose.sources.GeoJsonSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -22,8 +28,22 @@ fun VehicleSelectedScreen(
     vehicleId: String?,
     gtfsId: String,
     onBack: () -> Unit,
-    onHome: () -> Unit
+    onHome: () -> Unit,
+    vehicleData: VehicleRealtimeData? = null,
+    usUnits: Boolean = false,
+    majorDotsSource: MutableState<GeoJsonSource>? = null,
+    applyFilterToLiveDots: MutableState<Expression<BooleanValue>>? = null
 ) {
+    LaunchedEffect(chateauId, vehicleData, majorDotsSource?.value) {
+        val feature = vehicleData?.let { vehicleContextFeatureFromTrackedVehicle(chateauId, it) }
+        if (feature != null) {
+            setVehicleContextSource(majorDotsSource, listOf(feature))
+            vehicleData?.entity_id?.let { applyFilterToLiveDots?.value = hideSelectedVehicleLiveDotFilter(chateauId, it) }
+        } else resetVehicleContextSource(majorDotsSource, applyFilterToLiveDots)
+    }
+    DisposableEffect(majorDotsSource, applyFilterToLiveDots) {
+        onDispose { resetVehicleContextSource(majorDotsSource, applyFilterToLiveDots) }
+    }
     Column(
         modifier =
             Modifier
@@ -62,7 +82,7 @@ fun VehicleSelectedScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            text = vehicleId ?: "—",
+            text = vehicleData?.vehicle?.label ?: vehicleData?.vehicle?.id ?: vehicleId ?: gtfsId,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp
@@ -70,8 +90,10 @@ fun VehicleSelectedScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (vehicleId != null) {
-            VehicleInfo(label = vehicleId, chateau = chateauId, routeId = null)
+        val label = vehicleData?.vehicle?.label ?: vehicleData?.vehicle?.id ?: vehicleId
+        if (!label.isNullOrBlank()) {
+            VehicleInfo(label = label, chateau = chateauId, routeId = null)
         }
+        if (vehicleData != null) VehicleInfoDetails(vehicleData, usUnits)
     }
 }

@@ -62,10 +62,12 @@ private fun buildVehicleContextFeature(
     bearing: Float?,
     speed: Float?,
     occupancyStatus: Int?,
-    delaySeconds: Int?
+    delaySeconds: Int?,
+    entityId: String? = null
 ): Feature<Point, JsonObject>? {
-    if (vehicleLabel.isNullOrBlank() && vehicleId.isNullOrBlank()) return null
-    val displayVehicle = vehicleMapVehicleLabel(chateauId, vehicleLabel, vehicleId)
+    if (!latitude.isFinite() || !longitude.isFinite() || latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return null
+    if (vehicleLabel.isNullOrBlank() && vehicleId.isNullOrBlank() && entityId.isNullOrBlank()) return null
+    val displayVehicle = vehicleMapVehicleLabel(chateauId, vehicleLabel, vehicleId ?: entityId)
     val normalizedRouteId = normalizeRouteId(routeId)
     val color = normalizeHexColor(routeColor)
     val textColor = normalizeHexColor(routeTextColor, DEFAULT_TEXT_COLOR)
@@ -86,7 +88,7 @@ private fun buildVehicleContextFeature(
                 put("trip_id", tripId ?: "")
                 put("tripId", tripId ?: "")
                 put("tripIdLabel", tripLabel)
-                put("rt_id", tripId ?: "")
+                put("rt_id", entityId ?: tripId ?: "")
                 put("routeId", normalizedRouteId ?: "")
                 put("route_id", normalizedRouteId ?: "")
                 put("color", color)
@@ -154,7 +156,8 @@ fun vehicleContextFeatureFromRouteVehicle(
         bearing = position.bearing,
         speed = position.speed,
         occupancyStatus = vehicle.occupancy_status,
-        delaySeconds = trip?.delay
+        delaySeconds = trip?.delay,
+        entityId = vehicleKey
     )
 }
 
@@ -180,7 +183,7 @@ fun vehicleContextFeatureFromSingleTrip(
         routeType = tripData.route_type,
         headsign = trip?.trip_headsign ?: tripData.trip_headsign,
         vehicleLabel = vehicle?.label ?: tripData.vehicle?.label,
-        vehicleId = vehicle?.id ?: tripData.vehicle?.id,
+        vehicleId = vehicle?.id ?: tripData.vehicle?.id ?: vehicleData.entity_id,
         tripShortName = trip?.trip_short_name ?: tripData.trip_short_name,
         startTime = trip?.start_time,
         startDate = trip?.start_date,
@@ -189,9 +192,34 @@ fun vehicleContextFeatureFromSingleTrip(
         bearing = position.bearing,
         speed = position.speed,
         occupancyStatus = vehicleData.occupancy_status?.toIntOrNull(),
-        delaySeconds = trip?.delay
+        delaySeconds = trip?.delay,
+        entityId = vehicleData.entity_id
     )
 }
+
+/** Neutral marker when the tracked vehicle has no trip metadata yet. */
+internal fun vehicleContextFeatureFromTrackedVehicle(
+    chateauId: String,
+    vehicleData: VehicleRealtimeData
+): Feature<Point, JsonObject>? {
+    val position = vehicleData.position ?: return null
+    val trip = vehicleData.trip
+    return buildVehicleContextFeature(
+        chateauId = chateauId, routeId = trip?.route_id, tripId = trip?.trip_id,
+        routeColor = null, routeTextColor = null, routeShortName = null, routeLongName = null,
+        routeType = vehicleData.route_type, headsign = trip?.trip_headsign,
+        vehicleLabel = vehicleData.vehicle?.label, vehicleId = vehicleData.vehicle?.id ?: vehicleData.entity_id,
+        tripShortName = trip?.trip_short_name, startTime = trip?.start_time, startDate = trip?.start_date,
+        latitude = position.latitude ?: return null, longitude = position.longitude ?: return null,
+        bearing = position.bearing, speed = position.speed,
+        occupancyStatus = vehicleData.occupancy_status?.toIntOrNull(), delaySeconds = trip?.delay,
+        entityId = vehicleData.entity_id
+    )
+}
+
+internal fun hideSelectedVehicleLiveDotFilter(chateauId: String, entityId: String): Expression<BooleanValue> =
+    any(get("chateau").cast<StringValue>().neq(const(chateauId)),
+        get("rt_id").cast<StringValue>().neq(const(entityId)))
 
 fun setVehicleContextSource(
     source: MutableState<GeoJsonSource>?,

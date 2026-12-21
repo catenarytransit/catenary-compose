@@ -13,9 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.nil
@@ -103,13 +100,7 @@ private fun JourneyMapLines(journey: DirectionsItinerary, focus: JourneyTransfer
     }
 }
 
-private data class JourneyVehicleCandidate(
-    val identity: RamondaTripIdentity,
-    val trip: TripDataResponse,
-    val label: String
-)
-
-/** Ramonda supplies trip/vehicle identity; Birch supplies its changing GPS position. */
+/** A single Ramonda connection supplies stop times and selected vehicle positions. */
 @Composable
 private fun JourneyMapVehicles(
     journey: DirectionsItinerary,
@@ -118,31 +109,31 @@ private fun JourneyMapVehicles(
 ) {
     val tripIdentities = journey.ramondaTrips()
     DisposableEffect(tripIdentities) {
-        tripIdentities.forEach(RamondaWebSocket::subscribe)
-        onDispose { tripIdentities.forEach(RamondaWebSocket::unsubscribe) }
+        tripIdentities.forEach { RamondaWebSocket.subscribeTrackedTrip(it) }
+        onDispose { tripIdentities.forEach(RamondaWebSocket::unsubscribeTrackedTrip) }
     }
-
     val snapshots by RamondaWebSocket.tripSnapshots.collectAsState()
-    val candidates = tripIdentities.mapNotNull { identity ->
-        val trip = snapshots[identity]?.initial ?: return@mapNotNull null
-        if (trip.is_cancelled || trip.deleted) return@mapNotNull null
-        val label = trip.vehicle?.label?.takeIf(String::isNotBlank)
-            ?: trip.vehicle?.id?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-        JourneyVehicleCandidate(identity, trip, label)
+    val tracked by RamondaWebSocket.tripVehicles.collectAsState()
+    val features = tripIdentities.mapNotNull { identity ->
+        val trip = snapshots[identity]?.initial
+        if (trip?.is_cancelled == true || trip?.deleted == true) return@mapNotNull null
+        val vehicle = tracked[identity] ?: return@mapNotNull null
+        if (trip != null) vehicleContextFeatureFromSingleTrip(identity.chateau, trip, vehicle)
+        else vehicleContextFeatureFromTrackedVehicle(identity.chateau, vehicle)
     }
 
-    var features by remember { mutableStateOf(emptyList<Feature<Point, JsonObject>>()) }
-    // Spruce can identify the exact trip even when Ramonda has no vehicle label.
-    // Never expose unrelated vehicles or use a route-only match.
-    var fallbackFeatures by remember { mutableStateOf(emptyList<Feature<Point, JsonObject>>()) }
-    LaunchedEffect(journey, mapRevision, snapshots) {
+    // Preserve the existing exact native-map fallback only until Ramonda has
+    // answered for a trip. An explicit empty vehicle frame must clear its dot.
+    var fallbackFeatures by remember { mutableStateOf(emptyMap<RamondaTripIdentity, Feature<Point, JsonObject>>()) }
+    val unanswered = tripIdentities - tracked.keys
+    LaunchedEffect(journey, mapRevision, snapshots, unanswered) {
         val requests = journey.legs.filterNot { it.street || it.cancelled }.mapNotNull { leg ->
-            val identity = leg.ramondaIdentity() ?: return@mapNotNull null
+            val identity = leg.ramondaIdentity()?.takeIf { it in unanswered } ?: return@mapNotNull null
             val trip = snapshots[identity]?.initial
             if (trip?.is_cancelled == true || trip?.deleted == true) return@mapNotNull null
             Triple(leg, identity, trip)
         }
-        fallbackFeatures = if (requests.isEmpty()) emptyList() else
+        fallbackFeatures = if (requests.isEmpty()) emptyMap() else
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 try {
                     val matches = NativeRealtime.selectedJourneyVehicles(requests.map { it.second })
@@ -154,60 +145,20 @@ private fun JourneyMapVehicles(
                             trip?.color ?: leg.routeColor, trip?.text_color ?: leg.routeTextColor,
                             trip?.route_short_name ?: leg.routeShortName,
                             trip?.route_long_name ?: leg.routeLongName, match.key, match.vehicle
-                        )
-                    }
+                        )?.let { identity to it }
+                    }.toMap()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     android.util.Log.e("TripPlannerMap", "Native journey vehicle lookup failed", e)
-                    emptyList()
+                    emptyMap()
                 }
             }
     }
-    LaunchedEffect(features, fallbackFeatures, contextSource.value) {
-        val combined = (features + fallbackFeatures).distinctBy {
-            it.properties?.get("chateau") to it.properties?.get("trip_id")
-        }
-        setVehicleContextSource(contextSource, combined)
+    LaunchedEffect(features, fallbackFeatures, unanswered, contextSource.value) {
+        setVehicleContextSource(contextSource, features + fallbackFeatures.filterKeys { it in unanswered }.values)
     }
     DisposableEffect(contextSource.value) {
         onDispose { setVehicleContextSource(contextSource, emptyList()) }
     }
-
-    // LaunchedEffect is cancelled whenever the journey/map disappears or the
-    // Ramonda vehicle label changes. Old polling results cannot leak across trips.
-    LaunchedEffect(candidates) {
-        features = emptyList()
-        if (candidates.isEmpty()) return@LaunchedEffect
-        while (true) {
-            features = candidates.map { candidate ->
-                async {
-                    try {
-                        val vehicle = fetchVehicleRealtimeForLabel(
-                            candidate.identity.chateau, candidate.label
-                        ).firstOrNull { it.matchesJourneyTrip(candidate.identity) }
-                            ?: return@async null
-                        val position = vehicle.position ?: return@async null
-                        val latitude = position.latitude ?: return@async null
-                        val longitude = position.longitude ?: return@async null
-                        if (!latitude.isFinite() || !longitude.isFinite() ||
-                            latitude !in -90.0..90.0 || longitude !in -180.0..180.0
-                        ) {
-                            return@async null
-                        }
-                        vehicleContextFeatureFromSingleTrip(
-                            candidate.identity.chateau, candidate.trip, vehicle
-                        )
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        // Missing/temporarily unavailable GPS should leave no stale dot.
-                        null
-                    }
-                }
-            }.awaitAll().filterNotNull()
-            delay(1_000L)
-        }
-    }
-
 }

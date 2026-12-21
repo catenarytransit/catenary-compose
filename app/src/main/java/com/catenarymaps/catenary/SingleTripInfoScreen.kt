@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.analytics.logEvent
@@ -574,12 +576,20 @@ fun SingleTripInfoScreen(
         }
     }
 
-    val viewModel: SingleTripViewModel =
-        viewModel(
-            key =
-                "${tripSelected.chateau_id}-${tripSelected.trip_id}-${tripSelected.start_time}-${tripSelected.start_date}",
-            factory = SingleTripViewModel.factory(tripSelected)
-        )
+    // Keep subscriptions scoped to this visible trip, including vehicle-follow
+    // transitions. An Activity-owned ViewModel otherwise survives the sidebar.
+    val tripStore = remember(tripSelected.chateau_id, tripSelected.trip_id,
+        tripSelected.route_id, tripSelected.start_time, tripSelected.start_date) { ViewModelStore() }
+    val tripOwner = remember(tripStore) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = tripStore
+        }
+    }
+    DisposableEffect(tripStore) { onDispose { tripStore.clear() } }
+    val viewModel: SingleTripViewModel = viewModel(
+        viewModelStoreOwner = tripOwner,
+        factory = SingleTripViewModel.factory(tripSelected)
+    )
 
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
@@ -949,6 +959,8 @@ fun SingleTripInfoScreen(
                     tripData = data,
                     vehicleData = selectedVehicle
                 )
+            } else if (selectedVehicle != null) {
+                vehicleContextFeatureFromTrackedVehicle(tripSelected.chateau_id, selectedVehicle)
             } else {
                 null
             }
@@ -956,10 +968,8 @@ fun SingleTripInfoScreen(
         if (contextFeature != null) {
             setVehicleContextSource(majorDotsSource, listOf(contextFeature))
             applyFilterToLiveDots.value =
-                hideSelectedTripLiveDotFilter(
-                    chateauId = tripSelected.chateau_id,
-                    tripId = selectedTripId
-                )
+                selectedVehicle?.entity_id?.let { hideSelectedVehicleLiveDotFilter(tripSelected.chateau_id, it) }
+                    ?: hideSelectedTripLiveDotFilter(tripSelected.chateau_id, selectedTripId)
         } else {
             resetVehicleContextSource(majorDotsSource, applyFilterToLiveDots)
         }
@@ -1166,7 +1176,7 @@ fun SingleTripInfoScreen(
                         // horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         val vehicleLabel =
-                            data.vehicle?.label ?: data.vehicle?.id
+                            vehicleData?.vehicle?.label ?: vehicleData?.vehicle?.id ?: data.vehicle?.label ?: data.vehicle?.id
                         if (!vehicleLabel.isNullOrBlank()) {
                             androidx.compose.material3.Surface(
                                 onClick = {
@@ -1500,11 +1510,11 @@ fun SingleTripInfoScreen(
 
                 if (!coachSequenceScreenShown) {
                     Column() { // Clickable Vehicle Label
-                        if (data.vehicle?.label != null || data.vehicle?.id != null
+                        if (vehicleData?.vehicle?.label != null || vehicleData?.vehicle?.id != null || data.vehicle?.label != null || data.vehicle?.id != null
                         ) {
                             VehicleInfo(
-                                label = data.vehicle.label
-                                    ?: data.vehicle.id ?: "",
+                                label = vehicleData?.vehicle?.label ?: vehicleData?.vehicle?.id
+                                    ?: data.vehicle?.label ?: data.vehicle?.id ?: "",
                                 chateau = tripSelected.chateau_id,
                                 routeId = data.route_id
                             )

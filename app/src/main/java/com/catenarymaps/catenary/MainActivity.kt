@@ -3773,7 +3773,46 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             }
 
-                                            is CatenaryStackEnum.SingleTrip -> {
+                                            is CatenaryStackEnum.SingleTrip,
+                                            is CatenaryStackEnum.VehicleSelectedStack -> {
+                                                val selectedVehicle = currentScreen as? CatenaryStackEnum.VehicleSelectedStack
+                                                val followIdentity = remember(selectedVehicle) {
+                                                    selectedVehicle?.let {
+                                                        val vehicle = it.vehicle_id?.takeIf(String::isNotBlank)
+                                                        val entity = it.gtfs_id.takeIf(String::isNotBlank)
+                                                        if (vehicle != null || entity != null)
+                                                            RamondaVehicleIdentity(it.chateau_id, vehicle, entity)
+                                                        else null
+                                                    }
+                                                }
+                                                DisposableEffect(followIdentity) {
+                                                    followIdentity?.let(RamondaWebSocket::subscribeVehicle)
+                                                    onDispose { followIdentity?.let(RamondaWebSocket::unsubscribeVehicle) }
+                                                }
+                                                val followed by RamondaWebSocket.followedVehicles.collectAsState()
+                                                val vehicleData = followIdentity?.let(followed::get)
+                                                var assignedTrip by remember(followIdentity) {
+                                                    mutableStateOf<CatenaryStackEnum.SingleTrip?>(null)
+                                                }
+                                                // An empty observation is not a confirmed trip removal.
+                                                // A real vehicle frame with no trip returns to vehicle mode.
+                                                LaunchedEffect(followIdentity, vehicleData) {
+                                                    if (followIdentity != null && vehicleData != null) {
+                                                        assignedTrip = vehicleData.assignedTrip(followIdentity.chateau)
+                                                    }
+                                                }
+                                                val visibleTrip = currentScreen as? CatenaryStackEnum.SingleTrip ?: assignedTrip
+                                                if (visibleTrip == null && selectedVehicle != null) {
+                                                    VehicleSelectedScreen(
+                                                        chateauId = selectedVehicle.chateau_id,
+                                                        vehicleId = selectedVehicle.vehicle_id,
+                                                        gtfsId = selectedVehicle.gtfs_id,
+                                                        onBack = onBack, onHome = onHome,
+                                                        vehicleData = vehicleData, usUnits = usUnits,
+                                                        majorDotsSource = majorDotsSourceRef.value,
+                                                        applyFilterToLiveDots = applyFilterToLiveDots
+                                                    )
+                                                } else if (visibleTrip != null) {
                                                 if (transitShapeSourceRef
                                                         .value !=
                                                     null &&
@@ -3782,12 +3821,13 @@ class MainActivity : ComponentActivity() {
                                                     null &&
                                                     stopsContextSourceRef
                                                         .value !=
-                                                    null
+                                                    null && majorDotsSourceRef.value != null
                                                 ) {
 
+                                                    key(visibleTrip.chateau_id, visibleTrip.trip_id, visibleTrip.route_id, visibleTrip.start_date, visibleTrip.start_time) {
                                                     SingleTripInfoScreen(
                                                         tripSelected =
-                                                            currentScreen,
+                                                            visibleTrip,
                                                         onStopClick = { stopStack
                                                             ->
                                                             val newStack =
@@ -3872,6 +3912,8 @@ class MainActivity : ComponentActivity() {
                                                         onHome =
                                                             onHome
                                                     )
+                                                    }
+                                                }
                                                 }
                                             }
 
@@ -4240,24 +4282,6 @@ class MainActivity : ComponentActivity() {
                                                         catenaryStack =
                                                             newStack
                                                     },
-                                                    onBack =
-                                                        onBack,
-                                                    onHome =
-                                                        onHome
-                                                )
-                                            }
-
-                                            is CatenaryStackEnum.VehicleSelectedStack -> {
-                                                VehicleSelectedScreen(
-                                                    chateauId =
-                                                        currentScreen
-                                                            .chateau_id,
-                                                    vehicleId =
-                                                        currentScreen
-                                                            .vehicle_id,
-                                                    gtfsId =
-                                                        currentScreen
-                                                            .gtfs_id,
                                                     onBack =
                                                         onBack,
                                                     onHome =

@@ -5,7 +5,6 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,8 +28,9 @@ data class StopTimeCleaned(
 class SingleTripViewModel(
     private val tripSelected: CatenaryStackEnum.SingleTrip,
     private val snapshots: StateFlow<Map<RamondaTripIdentity, RamondaTripSnapshot>> = RamondaWebSocket.tripSnapshots,
-    private val subscribeTrip: (RamondaTripIdentity) -> Unit = RamondaWebSocket::subscribe,
-    private val unsubscribeTrip: (RamondaTripIdentity) -> Unit = RamondaWebSocket::unsubscribe
+    private val subscribeTrip: (RamondaTripIdentity) -> Unit = { RamondaWebSocket.subscribeTrackedTrip(it, tripSelected.vehicle_id) },
+    private val unsubscribeTrip: (RamondaTripIdentity) -> Unit = RamondaWebSocket::unsubscribeTrackedTrip,
+    private val vehicleSnapshots: StateFlow<Map<RamondaTripIdentity, VehicleRealtimeData?>> = RamondaWebSocket.tripVehicles
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(true)
@@ -97,6 +97,10 @@ class SingleTripViewModel(
         } else {
             subscribeTrip(subscription)
             observeWebSocketData()
+            // Independent collector: position frames never trigger stop-time hydration.
+            viewModelScope.launch {
+                vehicleSnapshots.collect { vehicles -> _vehicleData.value = vehicles[subscription] }
+            }
             // Never leave the screen spinning if the server or socket is silent.
             // Keep observing: a late valid initial response can still recover it.
             viewModelScope.launch(processingDispatcher) {
@@ -154,8 +158,6 @@ class SingleTripViewModel(
 
         _error.value = null
         _isLoading.value = false
-
-        fetchVehicleInfo()
     }
 
     private fun handleRealtimeUpdate(data: TripRtUpdateData) {
@@ -178,35 +180,7 @@ class SingleTripViewModel(
         updateStopProgress()
     }
 
-    private fun fetchVehicleInfo() {
-        viewModelScope.launch(Dispatchers.Default) {
-            val vehicleId =
-                tripData.value?.vehicle?.label
-                    ?: tripData.value?.vehicle?.id ?: tripSelected.vehicle_id
-
-            if (vehicleId.isNullOrBlank()) return@launch
-
-            try {
-                _vehicleData.value = fetchVehicleRealtimeForLabel(
-                    tripSelected.chateau_id, vehicleId
-                ).firstOrNull()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("SingleTripViewModel", "Error fetching vehicle info: ${e.message}")
-            }
-        }
-    }
-
     private fun startTimers() {
-        // Vehicle info poller (separate from trip WS)
-        viewModelScope.launch {
-            while (true) {
-                delay(1_000L)
-                fetchVehicleInfo()
-            }
-        }
-
         // 100ms current time updater, serialized with incoming realtime snapshots.
         viewModelScope.launch(processingDispatcher) {
             while (true) {
