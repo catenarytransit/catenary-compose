@@ -32,8 +32,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.CatenaryCompose"
         tools:targetApi="31">
+        <!-- Keep the map and Compose session alive while the window changes size.
+             MainActivity already adapts its layout and sheet anchors to the new bounds. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="true"
             android:resizeableActivity="true"
             android:label="@string/app_name"
