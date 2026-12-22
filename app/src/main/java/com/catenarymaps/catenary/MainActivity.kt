@@ -1942,9 +1942,10 @@ class MainActivity : ComponentActivity() {
                             if (geoLock.isActive()) recenterGps(loc, null)
                         }
 
-                        // Temporary padding places the selected location above
+                        // Temporary padding places a newly selected location above
                         // the portrait phone's drawer, but is not retained.
-                        LaunchedEffect(selectedLocationPin?.key, isPortraitPhone) {
+                        // Resizing/rotating must not replay this selection fly-to.
+                        LaunchedEffect(selectedLocationPin?.key) {
                             val selection = selectedLocationPin ?: return@LaunchedEffect
                             if (!isPortraitPhone || nearbyDeparturesVisible) return@LaunchedEffect
                             val heightDp = with(density) { mapSize.height.toDp() }
