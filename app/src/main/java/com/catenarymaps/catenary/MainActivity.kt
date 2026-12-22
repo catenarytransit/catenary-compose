@@ -1979,6 +1979,8 @@ class MainActivity : ComponentActivity() {
                         var lastQueriedPos by remember {
                             mutableStateOf<CameraPosition?>(null)
                         }
+                        var floodViewportEnabled by remember { mutableStateOf(false) }
+                        var lastFloodMapSize by remember { mutableStateOf(IntSize.Zero) }
                         val idleDebounceMs = 250L
 
                         var lastSavedPos by remember {
@@ -2383,6 +2385,7 @@ class MainActivity : ComponentActivity() {
 
                             // 2) Map done loading
                             onMapLoadFinished = {
+                                floodViewportEnabled = shouldLoadFloodAlerts(camera)
                                 queryVisibleChateaus(
                                     scope,
                                     camera,
@@ -2427,7 +2430,9 @@ class MainActivity : ComponentActivity() {
                                 val now = SystemClock.uptimeMillis()
                                 val pos = camera.position
 
-                                if (lastCameraPos == null) {
+                                if (lastCameraPos != pos || lastFloodMapSize != mapSize) {
+                                    floodViewportEnabled = shouldLoadFloodAlerts(camera)
+                                    lastFloodMapSize = mapSize
                                 }
 
                                 if (lastCameraPos == null ||
@@ -2937,7 +2942,7 @@ class MainActivity : ComponentActivity() {
 
                             // Wildfire map overlay layers
                             WildfireMapLayers(darkMode = isDark)
-                            FloodAlertLayers(darkMode = isDark)
+                            if (floodViewportEnabled) FloodAlertLayers(darkMode = isDark)
 
                             // Only journey-subset features carry this flag; other
                             // context shape producers keep their original opacity.
