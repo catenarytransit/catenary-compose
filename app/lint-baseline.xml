@@ -1343,38 +1343,10 @@
     </issue>
 
     <issue id="LogNotTimber" message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
-        errorLine1="        Log.d(TAG, &quot;Visible chateaus query ${rtreeNames.joinToString(limit = 100)}&quot;)"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location file="src/main/java/com/catenarymaps/catenary/MainActivity.kt" line="616"
-            column="9" />
-    </issue>
-
-    <issue id="LogNotTimber" message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
         errorLine1="                                    Log.d("
         errorLine2="                                    ^">
         <location file="src/main/java/com/catenarymaps/catenary/MainActivity.kt" line="837"
             column="37" />
-    </issue>
-
-    <issue id="LogNotTimber" message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
-        errorLine1="                Log.d(&quot;Chateaux&quot;, &quot;Loaded cache: ${features.size} features&quot;)"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location file="src/main/java/com/catenarymaps/catenary/MainActivity.kt" line="921"
-            column="17" />
-    </issue>
-
-    <issue id="LogNotTimber" message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
-        errorLine1="                Log.d(&quot;Chateaux&quot;, &quot;No cache found&quot;)"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location file="src/main/java/com/catenarymaps/catenary/MainActivity.kt" line="924"
-            column="17" />
-    </issue>
-
-    <issue id="LogNotTimber" message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
-        errorLine1="                Log.d(&quot;Chateaux&quot;, &quot;Recomputed index: ${features.size} features&quot;)"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location file="src/main/java/com/catenarymaps/catenary/MainActivity.kt" line="933"
-            column="17" />
     </issue>
 
     <issue id="LogNotTimber" message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
@@ -1444,27 +1416,6 @@
         errorLine2="                                    ^">
         <location file="src/main/java/com/catenarymaps/catenary/MainActivity.kt" line="1917"
             column="37" />
-    </issue>
-
-    <issue id="LogNotTimber" message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
-        errorLine1="            Log.d(&quot;Chateaux&quot;, &quot;Cache saved (${rtreeCacheName}, ${geojsonCacheName})&quot;)"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location file="src/main/java/com/catenarymaps/catenary/MainActivity.kt" line="3494"
-            column="13" />
-    </issue>
-
-    <issue id="LogNotTimber" message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
-        errorLine1="                Log.w(&quot;Chateaux&quot;, &quot;Failed to decode cached RTree; will be recomputed&quot;, e)"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location file="src/main/java/com/catenarymaps/catenary/MainActivity.kt" line="3509"
-            column="17" />
-    </issue>
-
-    <issue id="LogNotTimber" message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
-        errorLine1="                Log.w(&quot;Chateaux&quot;, &quot;Network fetch/build failed&quot;, e)"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location file="src/main/java/com/catenarymaps/catenary/MainActivity.kt" line="3530"
-            column="17" />
     </issue>
 
     <issue id="LogNotTimber" message="Using &apos;Log&apos; instead of &apos;Timber&apos;"
