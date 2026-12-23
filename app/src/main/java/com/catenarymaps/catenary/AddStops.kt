@@ -30,7 +30,7 @@ import org.maplibre.compose.expression.value.EquatableValue
 import org.maplibre.compose.expression.value.StringValue
 import org.maplibre.compose.expression.value.SymbolAnchor
 import org.maplibre.compose.expression.value.TextJustify
-import org.maplibre.compose.expression.value.VectorValue
+import org.maplibre.compose.expression.value.ListValue
 import org.maplibre.compose.expression.value.BooleanValue
 import org.maplibre.compose.expression.value.NumberValue
 

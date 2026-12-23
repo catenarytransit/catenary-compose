@@ -28,7 +28,7 @@ class GeoJsonSource(private val id: String, data: GeoJsonData, private val optio
 private val sourceIds = AtomicLong()
 
 @Composable
-fun rememberGeoJsonSource(data: GeoJsonData, options: GeoJsonOptions = GeoJsonOptions()): GeoJsonSource {
+fun rememberGeoJsonSource(data: GeoJsonData, options: GeoJsonOptions = GeoJsonOptions.Standard): GeoJsonSource {
     val id = remember { "catenary-geojson-${sourceIds.incrementAndGet()}" }
     return remember(id, data, options) { GeoJsonSource(id, data, options) }
 }

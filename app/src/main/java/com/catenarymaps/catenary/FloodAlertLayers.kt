@@ -117,11 +117,11 @@ fun FloodAlertLayers(darkMode: Boolean) {
     val markers = remember(active) { active.mapNotNull { it.marker } }
     val outlineSource = rememberGeoJsonSource(
         data = GeoJsonData.Features(FeatureCollection(outlines)),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
     val markerSource = rememberGeoJsonSource(
         data = GeoJsonData.Features(FeatureCollection(markers)),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
     LaunchedEffect(outlines) { outlineSource.setData(GeoJsonData.Features(FeatureCollection(outlines))) }
     LaunchedEffect(markers) { markerSource.setData(GeoJsonData.Features(FeatureCollection(markers))) }

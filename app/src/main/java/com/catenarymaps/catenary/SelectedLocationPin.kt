@@ -39,7 +39,7 @@ fun SelectedLocationPinLayers(pin: SelectedLocationPin?) {
             data = GeoJsonData.Features(
                 FeatureCollection(emptyList<Feature<Point, Map<String, Any>>>())
             ),
-            options = GeoJsonOptions()
+            options = GeoJsonOptions.Standard
         )
     }
     LaunchedEffect(pin?.position) {

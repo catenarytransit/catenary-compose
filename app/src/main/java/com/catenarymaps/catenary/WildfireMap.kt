@@ -89,29 +89,29 @@ fun createFirePointFeatures(fires: List<WatchdutyFireData>): FeatureCollection<P
 fun WildfireMapLayers(darkMode: Boolean = false) {
     val evacuationCaSource = rememberGeoJsonSource(
         data = GeoJsonData.Uri(EVACUATION_CA_FIRE_URL),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
 
     val laEvacSource = rememberGeoJsonSource(
         data = GeoJsonData.Uri(LOS_ANGELES_EVAC_URL),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
 
     val modisSource = rememberGeoJsonSource(
         data = GeoJsonData.Uri(MODIS_URL),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
 
     val viirsSource = rememberGeoJsonSource(
         data = GeoJsonData.Uri(VIIRS_URL),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
 
     val fireNamesSource = remember {
         GeoJsonSource(
             id = "firenames",
             data = GeoJsonData.Features(FeatureCollection(emptyList<Feature<Point, FireProperties>>())),
-            options = GeoJsonOptions()
+            options = GeoJsonOptions.Standard
         )
     }
 

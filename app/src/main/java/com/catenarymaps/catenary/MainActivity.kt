@@ -2541,7 +2541,7 @@ class MainActivity : ComponentActivity() {
                                                                                 Any>>>()
                                                     )
                                                 ),
-                                            GeoJsonOptions()
+                                            GeoJsonOptions.Standard
                                         )
                                     )
                                 }
@@ -2562,7 +2562,7 @@ class MainActivity : ComponentActivity() {
                                                                                 Any>>>()
                                                     )
                                                 ),
-                                            GeoJsonOptions()
+                                            GeoJsonOptions.Standard
                                         )
                                     )
                                 }
@@ -2583,7 +2583,7 @@ class MainActivity : ComponentActivity() {
                                                                                 Any>>>()
                                                     )
                                                 ),
-                                            GeoJsonOptions()
+                                            GeoJsonOptions.Standard
                                         )
                                     )
                                 }
@@ -2603,7 +2603,7 @@ class MainActivity : ComponentActivity() {
                                                                                 Any>>>()
                                                     )
                                                 ),
-                                            GeoJsonOptions()
+                                            GeoJsonOptions.Standard
                                         )
                                     )
                                 }
@@ -2623,7 +2623,7 @@ class MainActivity : ComponentActivity() {
                                                                                 Any>>>()
                                                     )
                                                 ),
-                                            GeoJsonOptions()
+                                            GeoJsonOptions.Standard
                                         )
                                     )
                                 }
@@ -2633,7 +2633,7 @@ class MainActivity : ComponentActivity() {
                                     GeoJsonSource(
                                         "trajectory_buses",
                                         GeoJsonData.Features(FeatureCollection(emptyList<Feature<Point, Map<String, Any>>>())),
-                                        GeoJsonOptions()
+                                        GeoJsonOptions.Standard
                                     )
                                 )
                             }
@@ -2642,7 +2642,7 @@ class MainActivity : ComponentActivity() {
                                     GeoJsonSource(
                                         "trajectory_localrail",
                                         GeoJsonData.Features(FeatureCollection(emptyList<Feature<Point, Map<String, Any>>>())),
-                                        GeoJsonOptions()
+                                        GeoJsonOptions.Standard
                                     )
                                 )
                             }
@@ -2651,7 +2651,7 @@ class MainActivity : ComponentActivity() {
                                     GeoJsonSource(
                                         "trajectory_intercityrail",
                                         GeoJsonData.Features(FeatureCollection(emptyList<Feature<Point, Map<String, Any>>>())),
-                                        GeoJsonOptions()
+                                        GeoJsonOptions.Standard
                                     )
                                 )
                             }
@@ -2660,7 +2660,7 @@ class MainActivity : ComponentActivity() {
                                     GeoJsonSource(
                                         "trajectory_other",
                                         GeoJsonData.Features(FeatureCollection(emptyList<Feature<Point, Map<String, Any>>>())),
-                                        GeoJsonOptions()
+                                        GeoJsonOptions.Standard
                                     )
                                 )
                             }
@@ -2694,7 +2694,7 @@ class MainActivity : ComponentActivity() {
                                                                                     Any>>>()
                                                         )
                                                     ),
-                                            GeoJsonOptions()
+                                            GeoJsonOptions.Standard
                                         )
                                     )
                                 }
@@ -2717,7 +2717,7 @@ class MainActivity : ComponentActivity() {
                                                                                     Any>>>()
                                                         )
                                                     ),
-                                            GeoJsonOptions()
+                                            GeoJsonOptions.Standard
                                         )
                                     )
                                 }
@@ -2740,7 +2740,7 @@ class MainActivity : ComponentActivity() {
                                                                                     Any>>>()
                                                         )
                                                     ),
-                                            GeoJsonOptions()
+                                            GeoJsonOptions.Standard
                                         )
                                     )
                                 }
@@ -2763,7 +2763,7 @@ class MainActivity : ComponentActivity() {
                                                                                     Any>>>()
                                                         )
                                                     ),
-                                            GeoJsonOptions()
+                                            GeoJsonOptions.Standard
                                         )
                                     )
                                 }
@@ -2785,7 +2785,7 @@ class MainActivity : ComponentActivity() {
                                                                                     Any>>>()
                                                         )
                                                     ),
-                                            GeoJsonOptions()
+                                            GeoJsonOptions.Standard
                                         )
                                     )
                                 }

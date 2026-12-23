@@ -46,7 +46,7 @@ fun DraggablePinLayers(pin: PinState) {
         GeoJsonSource(
             id = "pin",
             data = GeoJsonData.Features(FeatureCollection(emptyList<Feature<Point, Map<String, Any>>>())),
-            GeoJsonOptions()
+            GeoJsonOptions.Standard
         )
     }
 
