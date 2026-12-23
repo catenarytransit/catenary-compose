@@ -9,16 +9,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.format
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.offset
-import org.maplibre.compose.expressions.dsl.span
-import org.maplibre.compose.expressions.value.SymbolAnchor
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonOptions
-import org.maplibre.compose.sources.GeoJsonSource
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.format
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.span
+import org.maplibre.compose.expression.value.SymbolAnchor
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.GeoJsonOptions
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
@@ -77,7 +74,7 @@ fun SelectedLocationPinLayers(pin: SelectedLocationPin?) {
         textHaloColor = const(if (darkMode) Color.Black else Color.White),
         textHaloWidth = const(2.dp),
         textAnchor = const(SymbolAnchor.Bottom),
-        textOffset = offset(0.em, (-2.5).em),
+        textOffset = mapOffset(0.em, (-2.5).em),
         textAllowOverlap = const(true),
         textIgnorePlacement = const(true)
     )

@@ -152,44 +152,30 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Dispatcher
 import org.checkerframework.checker.units.qual.min
-import org.maplibre.compose.camera.CameraPosition
-import org.maplibre.compose.camera.CameraState
-import org.maplibre.compose.camera.rememberCameraState
-import org.maplibre.compose.expressions.ast.*
-import org.maplibre.compose.expressions.dsl.Feature.get
-import org.maplibre.compose.expressions.dsl.Feature.has
-import org.maplibre.compose.expressions.dsl.all
-import org.maplibre.compose.expressions.dsl.any
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.coalesce
-import org.maplibre.compose.expressions.dsl.condition
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.dsl.em
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.interpolate
-import org.maplibre.compose.expressions.dsl.linear
-import org.maplibre.compose.expressions.dsl.neq
-import org.maplibre.compose.expressions.dsl.not
-import org.maplibre.compose.expressions.dsl.offset
-import org.maplibre.compose.expressions.dsl.plus
-import org.maplibre.compose.expressions.dsl.step
-import org.maplibre.compose.expressions.dsl.zoom
-import org.maplibre.compose.expressions.value.*
-import org.maplibre.compose.expressions.value.ColorValue
-import org.maplibre.compose.expressions.value.EquatableValue
-import org.maplibre.compose.expressions.value.NumberValue
-import org.maplibre.compose.layers.*
-import org.maplibre.compose.map.MapOptions
-import org.maplibre.compose.map.MaplibreMap
-import org.maplibre.compose.map.OrnamentOptions
-import org.maplibre.compose.map.RenderOptions
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonOptions
-import org.maplibre.compose.sources.GeoJsonSource
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.expression.*
+import org.maplibre.compose.expression.dsl.Feature.get
+import org.maplibre.compose.expression.dsl.Feature.has
+import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.any
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.em
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.interpolate
+import org.maplibre.compose.expression.dsl.linear
+import org.maplibre.compose.expression.dsl.neq
+import org.maplibre.compose.expression.dsl.not
+import org.maplibre.compose.expression.dsl.plus
+import org.maplibre.compose.expression.dsl.step
+import org.maplibre.compose.expression.dsl.zoom
+import org.maplibre.compose.expression.value.*
+import org.maplibre.compose.expression.value.ColorValue
+import org.maplibre.compose.expression.value.EquatableValue
+import org.maplibre.compose.expression.value.NumberValue
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.GeoJsonOptions
 import org.maplibre.compose.style.BaseStyle
-import org.maplibre.compose.util.ClickResult
+import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Geometry
@@ -2338,21 +2324,6 @@ class MainActivity : ComponentActivity() {
                                 }
                                 ClickResult.Pass
                             },
-                            options =
-                                MapOptions(
-                                    ornamentOptions =
-                                        OrnamentOptions(
-                                            isLogoEnabled =
-                                                false,
-                                            isAttributionEnabled =
-                                                true,
-                                            isCompassEnabled =
-                                                false,
-                                            isScaleBarEnabled =
-                                                false,
-                                        ),
-                                    renderOptions = RenderOptions()
-                                ),
                             zoomRange = 2f..20f,
                             pitchRange = 0f..20f,
 
@@ -3066,8 +3037,7 @@ class MainActivity : ComponentActivity() {
                                     all(
                                         get("stop_route_type")
                                             .cast<
-                                                    NumberValue<
-                                                            EquatableValue>>()
+                                                    NumberValue<Number>>()
                                             .eq(const(3)),
                                         (get("cancelled")
                                             .cast<
@@ -3115,8 +3085,7 @@ class MainActivity : ComponentActivity() {
                                 filter =
                                     get("stop_route_type")
                                         .cast<
-                                                NumberValue<
-                                                        EquatableValue>>()
+                                                NumberValue<Number>>()
                                         .eq(const(3)),
                                 minZoom = 12.5f
                             )
@@ -3146,13 +3115,11 @@ class MainActivity : ComponentActivity() {
                                     all(
                                         get("stop_route_type")
                                             .cast<
-                                                    NumberValue<
-                                                            EquatableValue>>()
+                                                    NumberValue<Number>>()
                                             .neq(const(3)),
                                         get("stop_route_type")
                                             .cast<
-                                                    NumberValue<
-                                                            EquatableValue>>()
+                                                    NumberValue<Number>>()
                                             .neq(const(2))
                                     ),
                                 minZoom = 6f
@@ -3184,13 +3151,11 @@ class MainActivity : ComponentActivity() {
                                     all(
                                         get("stop_route_type")
                                             .cast<
-                                                    NumberValue<
-                                                            EquatableValue>>()
+                                                    NumberValue<Number>>()
                                             .neq(const(3)),
                                         get("stop_route_type")
                                             .cast<
-                                                    NumberValue<
-                                                            EquatableValue>>()
+                                                    NumberValue<Number>>()
                                             .neq(const(2))
                                     ),
                                 minZoom = 9f
@@ -3220,8 +3185,7 @@ class MainActivity : ComponentActivity() {
                                 filter =
                                     get("stop_route_type")
                                         .cast<
-                                                NumberValue<
-                                                        EquatableValue>>()
+                                                NumberValue<Number>>()
                                         .eq(const(2)),
                                 minZoom = 4f
                             )
@@ -3265,8 +3229,7 @@ class MainActivity : ComponentActivity() {
                                 filter =
                                     get("stop_route_type")
                                         .cast<
-                                                NumberValue<
-                                                        EquatableValue>>()
+                                                NumberValue<Number>>()
                                         .eq(const(2)),
                                 minZoom = 3f
                             )

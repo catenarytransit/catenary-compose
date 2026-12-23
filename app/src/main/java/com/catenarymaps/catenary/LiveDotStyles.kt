@@ -2,19 +2,18 @@ package com.catenarymaps.catenary
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.interpolate
-import org.maplibre.compose.expressions.dsl.linear
-import org.maplibre.compose.expressions.dsl.offset
-import org.maplibre.compose.expressions.dsl.step
-import org.maplibre.compose.expressions.dsl.zoom
-import org.maplibre.compose.expressions.value.DpOffsetValue
-import org.maplibre.compose.expressions.value.DpValue
-import org.maplibre.compose.expressions.value.FloatValue
-import org.maplibre.compose.expressions.value.ListValue
-import org.maplibre.compose.expressions.value.StringValue
-import org.maplibre.compose.expressions.value.TextUnitValue
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.interpolate
+import org.maplibre.compose.expression.dsl.linear
+import org.maplibre.compose.expression.dsl.step
+import org.maplibre.compose.expression.dsl.zoom
+import org.maplibre.compose.expression.value.DpOffsetValue
+import org.maplibre.compose.expression.value.DpValue
+import org.maplibre.compose.expression.value.FloatValue
+import org.maplibre.compose.expression.value.ListValue
+import org.maplibre.compose.expression.value.StringValue
+import org.maplibre.compose.expression.value.TextUnitValue
 
 data class LiveDotStyle(
     val dotRadius: Expression<DpValue>,
@@ -92,10 +91,10 @@ fun getLiveDotStyle(
                 interpolate(
                     type = linear(),
                     input = zoom(),
-                    4.0 to offset(0.dp, (-5).dp),
-                    8.0 to offset(0.dp, (-6).dp),
-                    12.0 to offset(0.dp, (-6).dp),
-                    15.0 to offset(0.dp, (-7).dp)
+                    4.0 to mapOffset(0.dp, (-5).dp),
+                    8.0 to mapOffset(0.dp, (-6).dp),
+                    12.0 to mapOffset(0.dp, (-6).dp),
+                    15.0 to mapOffset(0.dp, (-7).dp)
                 )
             bearingShellOpacity = const(0.9f)
             bearingFilledOpacity = const(0.9f)
@@ -164,11 +163,11 @@ fun getLiveDotStyle(
                 interpolate(
                     type = linear(),
                     input = zoom(),
-                    9.0 to offset(0.dp, (-4).dp),
-                    10.0 to offset(0.dp, (-5).dp),
-                    12.0 to offset(0.dp, (-5).dp),
-                    13.0 to offset(0.dp, (-5).dp),
-                    15.0 to offset(0.dp, (-5).dp)
+                    9.0 to mapOffset(0.dp, (-4).dp),
+                    10.0 to mapOffset(0.dp, (-5).dp),
+                    12.0 to mapOffset(0.dp, (-5).dp),
+                    13.0 to mapOffset(0.dp, (-5).dp),
+                    15.0 to mapOffset(0.dp, (-5).dp)
                 )
             bearingShellOpacity =
                 interpolate(
@@ -268,11 +267,11 @@ fun getLiveDotStyle(
                 interpolate(
                     type = linear(),
                     input = zoom(),
-                    9.0 to offset(0.dp, (-5).dp),
-                    10.0 to offset(0.dp, (-5).dp),
-                    12.0 to offset(0.dp, (-5).dp),
-                    13.0 to offset(0.dp, (-5).dp),
-                    15.0 to offset(0.dp, (-5).dp)
+                    9.0 to mapOffset(0.dp, (-5).dp),
+                    10.0 to mapOffset(0.dp, (-5).dp),
+                    12.0 to mapOffset(0.dp, (-5).dp),
+                    13.0 to mapOffset(0.dp, (-5).dp),
+                    15.0 to mapOffset(0.dp, (-5).dp)
                 )
             bearingShellOpacity =
                 interpolate(
@@ -354,11 +353,11 @@ fun getLiveDotStyle(
                 interpolate(
                     type = linear(),
                     input = zoom(),
-                    9.0 to offset(0.dp, (-6).dp),
-                    10.0 to offset(0.dp, (-5).dp),
-                    12.0 to offset(0.dp, (-4).dp),
-                    13.0 to offset(0.dp, (-4).dp),
-                    15.0 to offset(0.dp, (-4).dp)
+                    9.0 to mapOffset(0.dp, (-6).dp),
+                    10.0 to mapOffset(0.dp, (-5).dp),
+                    12.0 to mapOffset(0.dp, (-4).dp),
+                    13.0 to mapOffset(0.dp, (-4).dp),
+                    15.0 to mapOffset(0.dp, (-4).dp)
                 )
             bearingShellOpacity =
                 interpolate(
@@ -457,11 +456,11 @@ fun getLiveDotStyle(
                 interpolate(
                     type = linear(),
                     input = zoom(),
-                    9.0 to offset(0.dp, (-6).dp),
-                    10.0 to offset(0.dp, (-5).dp),
-                    12.0 to offset(0.dp, (-4).dp),
-                    13.0 to offset(0.dp, (-3).dp),
-                    15.0 to offset(0.dp, (-2).dp)
+                    9.0 to mapOffset(0.dp, (-6).dp),
+                    10.0 to mapOffset(0.dp, (-5).dp),
+                    12.0 to mapOffset(0.dp, (-4).dp),
+                    13.0 to mapOffset(0.dp, (-3).dp),
+                    15.0 to mapOffset(0.dp, (-2).dp)
                 )
             bearingShellOpacity =
                 interpolate(linear(), zoom(), 9.0 to const(0.3f), 11.5 to const(0.8f))
@@ -524,9 +523,9 @@ fun getLiveDotStyle(
                 interpolate(
                     type = linear(),
                     input = zoom(),
-                    9.0 to offset(0.dp, (-20).dp),
-                    13.0 to offset(0.dp, (-20).dp),
-                    15.0 to offset(0.dp, (-20).dp)
+                    9.0 to mapOffset(0.dp, (-20).dp),
+                    13.0 to mapOffset(0.dp, (-20).dp),
+                    15.0 to mapOffset(0.dp, (-20).dp)
                 )
             bearingShellOpacity =
                 interpolate(linear(), zoom(), 9.0 to const(0.3f), 11.5 to const(0.8f))
@@ -579,7 +578,7 @@ fun getLiveDotStyle(
                     14 to const(1.0f),
                     18 to const(1.2f)
                 )
-            bearingIconOffset = offset(0.dp, (-20).dp) // A reasonable guess in dp
+            bearingIconOffset = mapOffset(0.dp, (-20).dp) // A reasonable guess in dp
             bearingShellOpacity = const(1.0f)
             bearingFilledOpacity = const(0.2f)
             labelTextSize =

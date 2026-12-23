@@ -12,7 +12,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import org.maplibre.compose.camera.CameraState
 import java.util.Locale
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Job
@@ -75,7 +74,7 @@ fun TripPlannerMapPicker(
                             projection.positionFromScreenLocation(
                                 DpOffset((mapSize.width / 2f).toDp(), (mapSize.height / 2f).toDp())
                             )
-                        }
+                        } ?: return@Button
                         val fallback = "$locationName (%.5f, %.5f)".format(
                             Locale.ROOT,
                             point.latitude,

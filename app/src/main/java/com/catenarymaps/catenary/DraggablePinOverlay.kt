@@ -22,17 +22,14 @@ import androidx.compose.ui.unit.dp
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
-import org.maplibre.compose.camera.CameraState
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonSource
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.source.GeoJsonData
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import org.maplibre.compose.sources.GeoJsonOptions
+import org.maplibre.compose.source.GeoJsonOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import kotlin.collections.emptyList
@@ -99,11 +96,11 @@ fun DraggablePinOverlay(
     //  - when the camera stops moving (prevents per-frame recomputes)
 
     LaunchedEffect(pin.position) {
-        centerDp = projection.screenLocationFromPosition(position)
+        projection.screenLocationFromPosition(position)?.let { centerDp = it }
     }
     LaunchedEffect(camera.isCameraMoving) {
         if (!camera.isCameraMoving) {
-            centerDp = projection.screenLocationFromPosition(position)
+            projection.screenLocationFromPosition(position)?.let { centerDp = it }
         }
     }
 
@@ -164,7 +161,7 @@ fun DraggablePinOverlay(
                     val newGeo = projection.positionFromScreenLocation(finalDp)
                     dragPx = Offset.Zero
                     dragActive = false
-                    onDragEndCommit(newGeo)
+                    if (newGeo != null) onDragEndCommit(newGeo)
                 }, onDragCancel = {
                     dragActive = false
                     dragPx = Offset.Zero

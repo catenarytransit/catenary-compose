@@ -3,9 +3,10 @@ package com.catenarymaps.catenary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.ast.FunctionCall
-import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.expression.toJson
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 
 class VehicleMapLabelsTest {
     @Test
@@ -31,15 +32,16 @@ class VehicleMapLabelsTest {
         assertEquals("-1h1m", vehicleMapDelayLabel(-3660))
     }
 
-    private fun fields(expression: Expression<*>): Set<String> = buildSet {
-        expression.visit { node ->
-            if (node is FunctionCall && node.name == "get") {
-                for (field in listOf("maptag", "tripIdLabel", "vehicleIdLabel", "headsign",
-                    "speed", "speed_mph", "speed_kmh", "crowd_symbol", "delay_label")) {
-                    if (node.args.firstOrNull() == const(field)) add(field)
+    private fun fields(expression: JsonElement): Set<String> = buildSet {
+        fun visit(node: JsonElement) {
+            if (node is JsonArray) {
+                if (node.firstOrNull() == JsonPrimitive("get")) {
+                    (node.getOrNull(1) as? JsonPrimitive)?.content?.let(::add)
                 }
+                node.forEach(::visit)
             }
         }
+        visit(expression)
     }
 
     @Test
@@ -51,13 +53,13 @@ class VehicleMapLabelsTest {
             intercityrail = LayerCategorySettings(labelrealtimedots = none.copy(trip = true)),
             other = LayerCategorySettings(labelrealtimedots = none.copy(speed = true))
         )
-        val expression = contextVehicleLabelExpression(settings, true) as FunctionCall
-        assertEquals("match", expression.name)
-        assertEquals(setOf("vehicleIdLabel"), fields(expression.args[2]))
-        assertEquals(setOf("headsign"), fields(expression.args[4]))
-        assertEquals(setOf("tripIdLabel"), fields(expression.args[6]))
-        assertEquals(setOf("speed_mph"), fields(expression.args[7]))
-        assertEquals(setOf("speed_kmh"), fields((contextVehicleLabelExpression(settings, false) as FunctionCall).args[7]))
-        assertEquals(setOf("speed"), fields(interpretLabelsToExpression(none.copy(speed = true), false)))
+        val expression = contextVehicleLabelExpression(settings, true).toJson() as JsonArray
+        assertEquals(JsonPrimitive("match"), expression[0])
+        assertEquals(setOf("vehicleIdLabel"), fields(expression[3]))
+        assertEquals(setOf("headsign"), fields(expression[5]))
+        assertEquals(setOf("tripIdLabel"), fields(expression[7]))
+        assertEquals(setOf("speed_mph"), fields(expression[8]))
+        assertEquals(setOf("speed_kmh"), fields((contextVehicleLabelExpression(settings, false).toJson() as JsonArray)[8]))
+        assertEquals(setOf("speed"), fields(interpretLabelsToExpression(none.copy(speed = true), false).toJson()))
     }
 }

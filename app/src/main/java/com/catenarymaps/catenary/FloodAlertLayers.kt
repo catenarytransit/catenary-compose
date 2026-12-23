@@ -18,13 +18,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
-import org.maplibre.compose.camera.CameraState
-import org.maplibre.compose.expressions.dsl.*
-import org.maplibre.compose.expressions.dsl.Feature.get
-import org.maplibre.compose.expressions.value.*
-import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.*
+import org.maplibre.compose.expression.dsl.*
+import org.maplibre.compose.expression.dsl.Feature.get
+import org.maplibre.compose.expression.value.*
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.GeoJsonOptions
 import org.maplibre.spatialk.geojson.FeatureCollection
 import java.time.Instant
 

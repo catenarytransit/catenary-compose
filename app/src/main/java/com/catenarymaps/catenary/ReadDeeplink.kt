@@ -2,7 +2,6 @@ package com.catenarymaps.catenary
 
 import android.net.Uri
 import androidx.compose.runtime.MutableState
-import org.maplibre.compose.camera.CameraState
 
 fun readDeeplink(
     uri: Uri?,
