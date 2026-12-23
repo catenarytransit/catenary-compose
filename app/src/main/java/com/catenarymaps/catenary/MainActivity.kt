@@ -755,39 +755,11 @@ class MainActivity : ComponentActivity() {
 
     private val isFetchingRealtimeData = AtomicBoolean(false)
 
-    // Realtime Data State Holders
-
-
-    // --- tune these as needed ---
-    private val maxEntries = 8
-    private val rtreeCacheName = "chateaux.rtree.json"
-    private val geojsonCacheName = "chateaux.geojson"
-    private val chateauxUrl =
-        "https://raw.githubusercontent.com/catenarytransit/betula-celtiberica-cdn/refs/heads/main/data/chateaus_simp.json"
-
-    // If you kept the encode/decode helpers from the RTree file:
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        classDiscriminator = "type"
-    }
-
-    private val http by lazy { HttpClient(CIO) }
-
-    // Current, in-memory data
-
     @OptIn(ExperimentalFoundationApi::class)
     private val ktorHttpClient =
         HttpClient(CIO) {
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
         }
-
-    private fun refreshChateauxIndex() {}
-
-    override fun onRestart() {
-        super.onRestart()
-        refreshChateauxIndex()
-    }
 
     override fun onStart() {
         super.onStart()
@@ -6168,17 +6140,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-    // --- tiny file helpers ---
-
-    private suspend fun writeTextFile(name: String, content: String) =
-        withContext(Dispatchers.IO) { File(filesDir, name).writeText(content) }
-
-    private suspend fun readTextFile(name: String): String? =
-        withContext(Dispatchers.IO) {
-            val f = File(filesDir, name)
-            if (f.exists()) f.readText() else null
-        }
 
     // Helper to get string property from spatialk.geojson.Feature
     private fun org.maplibre.spatialk.geojson.Feature<*, JsonObject?>.getString(
