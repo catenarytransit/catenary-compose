@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.Job
@@ -35,8 +36,9 @@ data class CameraPosition(
     val tilt: Double = 0.0,
     val zoom: Double = 1.0,
     val padding: PaddingValues = PaddingValues(0.dp),
+    val focus: TransformOrigin = TransformOrigin.Center,
 ) {
-    fun native() = NativeCameraPosition(center = target, bearing = bearing, pitch = tilt, zoom = zoom)
+    fun native() = NativeCameraPosition(center = target, bearing = bearing, pitch = tilt, zoom = zoom, focus = focus)
 }
 
 class CameraState(initial: CameraPosition) {
@@ -45,15 +47,29 @@ class CameraState(initial: CameraPosition) {
     internal var layoutDirection = LayoutDirection.Ltr
     internal var padding by mutableStateOf(initial.padding)
         private set
+    internal var onExternalRetarget: () -> Unit = {}
+    private var gpsFocusOwned = false
+
+    /** Insets are independent of camera motion in the FFI engine. */
+    fun updatePadding(value: PaddingValues) {
+        padding = value
+        pending = pending.copy(padding = value)
+    }
+
+    private fun externalRetarget() {
+        onExternalRetarget()
+        gpsFocusOwned = false
+    }
 
     var position: CameraPosition
         get() = state?.cameraPosition?.let {
-            CameraPosition(it.bearing, it.center, it.pitch, it.zoom, padding)
+            CameraPosition(it.bearing, it.center, it.pitch, it.zoom, padding, it.focus)
         } ?: pending
         set(value) {
-            pending = value
+            externalRetarget()
+            pending = value.copy(focus = TransformOrigin.Center)
             padding = value.padding
-            state?.moveCamera(value.native().toCameraUpdate())
+            state?.moveCamera(pending.native().toCameraUpdate())
         }
 
     val isCameraMoving get() = state?.cameraMotion?.inProgress == true
@@ -63,9 +79,10 @@ class CameraState(initial: CameraPosition) {
     private suspend fun awaitMap() = snapshotFlow { state }.first { it != null }!!
 
     suspend fun animateTo(finalPosition: CameraPosition, duration: Duration = 300.milliseconds) {
+        externalRetarget()
         val map = awaitMap()
-        padding = finalPosition.padding
-        map.animateCamera(finalPosition.native().toCameraUpdate(), CameraAnimation.Ease { this.duration = duration })
+        updatePadding(finalPosition.padding)
+        map.animateCamera(finalPosition.copy(focus = TransformOrigin.Center).native().toCameraUpdate(), CameraAnimation.Ease { this.duration = duration })
     }
 
     suspend fun animateTo(
@@ -75,8 +92,9 @@ class CameraState(initial: CameraPosition) {
         padding: PaddingValues = PaddingValues(0.dp),
         duration: Duration = 300.milliseconds,
     ) {
+        externalRetarget()
         val map = awaitMap()
-        this.padding = padding
+        updatePadding(padding)
         // Insets are applied by the map host on recomposition, before fitting.
         val expectedInsets = padding.toDpPadding(layoutDirection)
         snapshotFlow { map.viewport?.insets }.first { it == expectedInsets }
@@ -84,6 +102,72 @@ class CameraState(initial: CameraPosition) {
             boundingBox, CameraFit(bearing = bearing, pitch = tilt),
             CameraAnimation.Ease { this.duration = duration },
         )
+    }
+
+    /**
+     * Position GPS at the desired screen point using native camera focus instead
+     * of changing viewport insets and rebasing the camera for every location fix.
+     */
+    internal suspend fun animateGpsTo(
+        request: GpsFollowRequest,
+        zoom: Double?,
+        isActive: () -> Boolean,
+    ): Boolean {
+        val map = awaitMap()
+        // The map host applies layout padding asynchronously. Wait for the
+        // matching viewport before converting the requested position to focus.
+        if (!isActive()) return false
+        updatePadding(request.frame.padding)
+        val expectedInsets = request.frame.padding.toDpPadding(layoutDirection)
+        val viewport = snapshotFlow { map.viewport }.first {
+            it != null && it.insets == expectedInsets &&
+                kotlin.math.abs((it.size.width - request.frame.size.width).value) <= 1f &&
+                kotlin.math.abs((it.size.height - request.frame.size.height).value) <= 1f
+        } ?: return false
+        if (!isActive() || map.cameraMotion.gestureInProgress) return false
+        val focus = viewport.focusFor(request.frame.center) ?: return false
+        gpsFocusOwned = true
+        map.animateCamera(
+            CameraUpdate(center = request.target, zoom = zoom, focus = focus),
+            CameraAnimation.Ease { duration = 300.milliseconds },
+        )
+        return true
+    }
+
+    /** Reset north without overriding the GPS focus or retargeting the camera. */
+    suspend fun animateBearingTo(bearing: Double) {
+        val map = awaitMap()
+        // A compass reset must not interrupt the initial follow/recenter animation.
+        snapshotFlow { map.cameraMotion.inProgress }.first { !it }
+        map.animateCamera(
+            CameraUpdate(bearing = bearing),
+            CameraAnimation.Ease { duration = 300.milliseconds },
+        )
+    }
+
+    /**
+     * Leave the visible map in place when following ends. Do not issue a camera
+     * jump while the user's gesture is in progress or after another UI command
+     * has taken ownership of the camera.
+     */
+    internal suspend fun restoreGpsFocus(isInactive: () -> Boolean) {
+        if (!gpsFocusOwned) return
+        val map = state ?: return
+        snapshotFlow { map.cameraMotion.inProgress }.first { !it }
+        if (!isInactive() || !gpsFocusOwned || state !== map) return
+        if (map.cameraPosition.focus == TransformOrigin.Center) {
+            gpsFocusOwned = false
+            return
+        }
+        val viewport = map.viewport ?: return
+        val insets = viewport.insets
+        val midpoint = DpOffset(
+            insets.left + (viewport.size.width - insets.left - insets.right) / 2f,
+            insets.top + (viewport.size.height - insets.top - insets.bottom) / 2f,
+        )
+        val center = viewport.positionFromScreenLocation(midpoint) ?: return
+        gpsFocusOwned = false
+        map.moveCamera(CameraUpdate(center = center, focus = TransformOrigin.Center))
     }
 }
 
@@ -106,6 +190,7 @@ fun MaplibreMap(
     modifier: Modifier,
     baseStyle: BaseStyle,
     cameraState: CameraState,
+    onMapGesture: () -> Unit,
     onMapClick: suspend (Position, DpOffset) -> ClickResult,
     zoomRange: ClosedFloatingPointRange<Float>,
     pitchRange: ClosedFloatingPointRange<Float>,
@@ -125,6 +210,7 @@ fun MaplibreMap(
         onDispose { if (cameraState.state === map) cameraState.state = null }
     }
     val click by rememberUpdatedState(onMapClick)
+    val gesture by rememberUpdatedState(onMapGesture)
     val loaded by rememberUpdatedState(onMapLoadFinished)
     val frame by rememberUpdatedState(onFrame)
     val scope = rememberCoroutineScope()
@@ -139,6 +225,14 @@ fun MaplibreMap(
             }
         }
     }
+    // Unlike comparing geographic targets, native gesture state distinguishes
+    // real map interaction from layout, focus and programmatic camera changes.
+    LaunchedEffect(map) {
+        snapshotFlow { map.cameraMotion.gestureInProgress }.collect { inProgress ->
+            if (inProgress) gesture()
+        }
+    }
+
     // FFI does not render a frame continuously while idle. Finish the existing debounced
     // realtime fetch and camera persistence after the final movement even without another frame.
     LaunchedEffect(map) {

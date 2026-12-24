@@ -1,11 +1,18 @@
 package com.catenarymaps.catenary
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class PhoneMapSheetPolicyTest {
@@ -166,6 +173,62 @@ class PhoneMapSheetPolicyTest {
         )
         assertEquals(96.dp, padding.calculateBottomPadding())
         assertEquals(352.dp, mapViewportCenter(400.dp, 800.dp, padding, LayoutDirection.Ltr).y)
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun gpsFollowFrameStaysStableDuringDragAndChangesOnlyAfterSettling() = runBlocking {
+        val state = AnchoredDraggableState(
+            initialValue = SheetSnapPoint.PartiallyExpanded,
+            anchors = DraggableAnchors {
+                SheetSnapPoint.Expanded at 60f
+                SheetSnapPoint.PartiallyExpanded at 360f
+                SheetSnapPoint.Collapsed at 740f
+            },
+        )
+        fun frame() = gpsFollowFrame(
+            PaddingValues(0.dp), 400.dp, 800.dp, state.settledAnchorOffset().dp,
+            0.dp, true, true, LayoutDirection.Ltr,
+        )
+
+        val before = frame()
+        assertEquals(DpOffset(200.dp, 180.dp), before?.center)
+        repeat(30) {
+            state.dispatchRawDelta(10f)
+            assertEquals(before, frame())
+        }
+        assertTrue(state.requireOffset() > 360f)
+
+        state.snapTo(SheetSnapPoint.Collapsed)
+        assertEquals(DpOffset(200.dp, 370.dp), frame()?.center)
+        assertEquals(PaddingValues(0.dp), frame()?.padding)
+    }
+
+    @Test
+    fun gpsFocusUsesVisibleAreaButDoesNotChangePersistentInsets() {
+        val base = PaddingValues(bottom = 96.dp)
+        val frame = gpsFollowFrame(
+            base, 800.dp, 600.dp, 300.dp, 300.dp,
+            false, true, LayoutDirection.Rtl,
+        )
+        assertEquals(base, frame?.padding)
+        assertEquals(DpOffset(250.dp, 252.dp), frame?.center)
+    }
+
+    @Test
+    fun gpsFrameWaitsForUsableGeometry() {
+        assertNull(gpsFollowFrame(
+            PaddingValues(0.dp), 400.dp, 800.dp, Float.NaN.dp,
+            0.dp, true, true, LayoutDirection.Ltr,
+        ))
+        assertNull(gpsFollowFrame(
+            PaddingValues(0.dp), 400.dp, 800.dp, 0.dp,
+            0.dp, true, true, LayoutDirection.Ltr,
+        ))
+        assertNull(gpsFollowFrame(
+            PaddingValues(0.dp), 0.dp, 0.dp, 360.dp,
+            0.dp, true, true, LayoutDirection.Ltr,
+        ))
     }
 
 }
