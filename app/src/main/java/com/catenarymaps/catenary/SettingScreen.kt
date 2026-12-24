@@ -243,14 +243,16 @@ fun SettingsScreen(
             ) { Text(stringResource(id = R.string.settings_enable_google_analytics)) }
         }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+        if (BuildConfig.DEBUG) {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
-        // --- Test Crash Button ---
-        Button(
-            onClick = {
-                throw RuntimeException("Test Crash") // Force a crash
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(text = stringResource(id = R.string.settings_test_crash)) }
+            // --- Test Crash Button ---
+            Button(
+                onClick = {
+                    throw RuntimeException("Test Crash") // Force a crash
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(text = stringResource(id = R.string.settings_test_crash)) }
+        }
     }
 }
