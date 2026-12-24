@@ -1557,7 +1557,7 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(currentLocation) {
                     // Only auto-center if there was NO saved camera view
-                    if (!hadSavedView && !didInitialFollow && currentLocation != null) {
+                    if (!hadSavedView && !didInitialFollow && !geoLock.isActive() && currentLocation != null) {
                         val (lat, lon) = currentLocation!!
 
                         camera.animateTo(
@@ -1580,9 +1580,9 @@ class MainActivity : ComponentActivity() {
                 var isSearchFocused by remember { mutableStateOf(false) }
                 var isPlannerEndpointFocused by remember { mutableStateOf(false) }
 
-                var lastPosByLock by remember { mutableStateOf<CameraPosition?>(null) }
-
-                val deactivateGeoLock: () -> Unit = { geoLock.deactivate() }
+                // Ordinary camera commands (search, route fits, selections) explicitly
+                // end following; GPS commands use a separate adapter entry point.
+                SideEffect { camera.onExternalRetarget = geoLock::deactivate }
 
                 CatenaryComposeTheme {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -1775,15 +1775,11 @@ class MainActivity : ComponentActivity() {
                         // Track map size
                         var mapSize by remember { mutableStateOf(IntSize.Zero) }
 
-                        // 1) Helper: are we half or more?
-                        val sheetHalfOrMore by remember {
-                            derivedStateOf {
-                                draggableState.currentValue ==
-                                        SheetSnapPoint.PartiallyExpanded ||
-                                        draggableState.currentValue ==
-                                        SheetSnapPoint.Expanded
-                            }
-                        }
+                        // currentValue can change while crossing an anchor during drag.
+                        // Camera framing must only follow the last settled anchor.
+                        val settledSheet = draggableState.settledValue
+                        val settledSheetTop = draggableState.settledAnchorOffset()
+                        val settledSheetHalfOrMore = settledSheet != SheetSnapPoint.Collapsed
 
                         // Nearby Departures is always unpadded; portrait-phone
                         // padding is reserved for a one-shot selection fly-to.
@@ -1797,10 +1793,10 @@ class MainActivity : ComponentActivity() {
                                     nearbyDeparturesVisible, isPortraitPhone
                                 ) -> PaddingValues(0.dp)
 
-                                contentWidthFraction == 1f && sheetHalfOrMore ->
+                                contentWidthFraction == 1f && settledSheetHalfOrMore ->
                                     PaddingValues(bottom = halfHeightDp)
 
-                                isWideLayout && (isSearchFocused || sheetHalfOrMore) ->
+                                isWideLayout && (isSearchFocused || settledSheetHalfOrMore) ->
                                     PaddingValues(start = drawerWidth)
 
                                 else -> PaddingValues(0.dp)
@@ -1820,25 +1816,20 @@ class MainActivity : ComponentActivity() {
                             layoutDirection = mapLayoutDirection,
                         )
 
-                        // Apply layout changes without a camera animation. Dragging
-                        // the drawer must not move the map in Nearby Departures.
+                        // Insets are layout, not a camera command. Nearby Departures
+                        // stays unpadded even when GPS following is enabled.
                         LaunchedEffect(desiredPadding) {
-                            if (camera.position.padding != desiredPadding) {
-                                camera.position = camera.position.copy(padding = desiredPadding)
-                            }
+                            camera.updatePadding(desiredPadding)
                         }
 
-                        // The GPS button is different from a selected-place fly-to:
-                        // always frame the fix in the part of the map the user can see.
-                        // Restore persistent padding afterward so drawer dragging does
-                        // not permanently change Nearby Departures' camera geometry.
-                        val gpsCameraPadding = gpsRecenterPadding(
+                        val gpsFrame = gpsFollowFrame(
                             cameraPadding = desiredPadding,
+                            mapWidth = with(density) { mapSize.width.toDp() },
                             mapHeight = with(density) { mapSize.height.toDp() },
-                            sheetTop = with(density) { draggableState.requireOffset().toDp() },
+                            settledSheetTop = with(density) { settledSheetTop.toDp() },
                             sideDrawerWidth = drawerWidth,
                             fullWidthSheet = contentWidthFraction == 1f,
-                            sideDrawerVisible = isSearchFocused || sheetHalfOrMore,
+                            sideDrawerVisible = isSearchFocused || settledSheetHalfOrMore,
                             layoutDirection = mapLayoutDirection,
                         )
 
@@ -1858,46 +1849,30 @@ class MainActivity : ComponentActivity() {
                             } ?: camera.position.target
                         }
 
-                        val recenterGps: suspend (Pair<Double, Double>, Double?) -> Unit =
-                            { loc, zoom ->
-                                val originalPadding = desiredPadding
-                                geoLock.beginInternalMove()
-                                try {
-                                    geoLock.setInternalPos(Position(loc.second, loc.first))
-                                    camera.animateTo(
-                                        camera.position.copy(
-                                            target = Position(loc.second, loc.first),
-                                            zoom = zoom ?: camera.position.zoom,
-                                            padding = gpsCameraPadding,
-                                        )
-                                    )
-                                } finally {
-                                    // Restore padding even if an incoming GPS update
-                                    // cancels the in-flight camera animation.
-                                    try {
-                                        val originalViewportCenter = mapViewportCenter(
-                                            mapWidth = with(density) { mapSize.width.toDp() },
-                                            mapHeight = with(density) { mapSize.height.toDp() },
-                                            cameraPadding = originalPadding,
-                                            layoutDirection = mapLayoutDirection,
-                                        )
-                                        val rebasedTarget = camera.projection
-                                            ?.positionFromScreenLocation(originalViewportCenter)
-                                            ?: camera.position.target
-                                        geoLock.setInternalPos(rebasedTarget)
-                                        camera.position = camera.position.copy(
-                                            target = rebasedTarget,
-                                            padding = originalPadding,
-                                        )
-                                    } finally {
-                                        geoLock.endInternalMove()
-                                    }
+                        // Both button presses and subsequent location updates are handled
+                        // here. No drawer offset is a key; no cancelled effect writes a
+                        // camera position in finally.
+                        var gpsRecenterRevision by remember { mutableIntStateOf(0) }
+                        var handledGpsRevision by remember { mutableIntStateOf(0) }
+                        val isGeoLocked = geoLock.isActive()
+                        val gpsRequest = if (isGeoLocked) {
+                            currentLocation?.let { (lat, lon) ->
+                                gpsFrame?.let {
+                                    GpsFollowRequest(Position(lon, lat), it, gpsRecenterRevision)
                                 }
                             }
+                        } else null
 
-                        LaunchedEffect(currentLocation, gpsCameraPadding) {
-                            val loc = currentLocation ?: return@LaunchedEffect
-                            if (geoLock.isActive()) recenterGps(loc, null)
+                        LaunchedEffect(isGeoLocked, gpsRequest) {
+                            if (!isGeoLocked) {
+                                camera.restoreGpsFocus { !geoLock.isActive() }
+                                return@LaunchedEffect
+                            }
+                            val request = gpsRequest ?: return@LaunchedEffect
+                            val zoom = if (request.revision != handledGpsRevision) 16.0 else null
+                            if (camera.animateGpsTo(request, zoom, geoLock.isActive)) {
+                                handledGpsRevision = request.revision
+                            }
                         }
 
                         // Temporary padding places a newly selected location above
@@ -2044,6 +2019,7 @@ class MainActivity : ComponentActivity() {
                                     },
                             baseStyle = BaseStyle.Uri(styleUri),
                             cameraState = camera,
+                            onMapGesture = geoLock::deactivate,
                             onMapClick = { latlng, screenPos ->
                                 if (transferMapVisible || (directionsVisible && tripPlanner.mapPicking != null)) return@MaplibreMap ClickResult.Consume
                                 println("map clicked")
@@ -2384,80 +2360,6 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     lastCameraPos = pos
                                     lastMoveAt = now
-
-                                    // Only drop the lock if this wasn't
-                                    // an internal move we
-                                    // initiated.
-                                    if (!geoLock.isInternalMove() &&
-                                        geoLock.isActive()
-                                    ) {
-                                        // println("deactivate
-                                        // camera
-                                        // ${geoLock.isInternalMove()}")
-
-                                        // println("current
-                                        // ${pos.target.latitude}
-                                        // ${pos.target.longitude}
-                                        // last set
-                                        // ${geoLock.getInternalPos()?.latitude}
-                                        // ${geoLock.getInternalPos()?.longitude}")
-
-                                        // Compare floating point
-                                        // numbers with a small
-                                        // tolerance
-                                        // (epsilon)
-                                        // to avoid deactivating the
-                                        // lock from tiny precision
-                                        // differences.
-                                        val epsilon = 1e-6
-                                        val internalPos =
-                                            geoLock.getInternalPos()
-                                        val currentLoc =
-                                            currentLocation
-                                        if (internalPos == null ||
-                                            kotlin.math
-                                                .abs(
-                                                    pos.target
-                                                        .latitude -
-                                                            internalPos
-                                                                .latitude
-                                                ) >
-                                            epsilon ||
-                                            kotlin.math
-                                                .abs(
-                                                    pos.target
-                                                        .longitude -
-                                                            internalPos
-                                                                .longitude
-                                                ) >
-                                            epsilon
-                                        ) {
-                                            if (currentLoc ==
-                                                null ||
-                                                kotlin.math
-                                                    .abs(
-                                                        pos.target
-                                                            .latitude -
-                                                                currentLoc
-                                                                    .first
-                                                    ) >
-                                                epsilon ||
-                                                kotlin.math
-                                                    .abs(
-                                                        pos.target
-                                                            .longitude -
-                                                                currentLoc
-                                                                    .second
-                                                    ) >
-                                                epsilon
-                                            ) {
-                                                geoLock.deactivate()
-                                            }
-                                        }
-                                    }
-
-                                    if (geoLock.isActive())
-                                        lastPosByLock = pos
                                 }
 
                                 if (now - lastMoveAt >= idleDebounceMs) {
@@ -4797,13 +4699,7 @@ class MainActivity : ComponentActivity() {
                             FloatingActionButton(
                                 onClick = {
                                     scope.launch {
-                                        camera.animateTo(
-                                            camera.position
-                                                .copy(
-                                                    bearing =
-                                                        0.0
-                                                )
-                                        )
+                                        camera.animateBearingTo(0.0)
                                     }
                                 },
                                 modifier = Modifier.size(36.dp),
@@ -4962,8 +4858,11 @@ class MainActivity : ComponentActivity() {
                                             return@FloatingActionButton
                                         }
                                         // Recenter within the visible map viewport.
+                                        // Suppress the first-fix auto-center if the user
+                                        // explicitly requested following before it ran.
+                                        didInitialFollow = true
                                         geoLock.activate()
-                                        scope.launch { recenterGps(loc, 16.0) }
+                                        gpsRecenterRevision++
                                         println(
                                             "Geolock state ${geoLock.isActive()}"
                                         )
