@@ -1,14 +1,12 @@
 package com.catenarymaps.catenary
 
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.dsl.Feature.get
-import org.maplibre.compose.expressions.dsl.case
-import org.maplibre.compose.expressions.dsl.coalesce
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.plus
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.value.FloatValue
-import org.maplibre.compose.expressions.value.StringValue
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.dsl.branch
+import org.maplibre.compose.expression.dsl.Feature.get
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.plus
+import org.maplibre.compose.expression.value.FloatValue
+import org.maplibre.compose.expression.value.StringValue
 
 fun interpretLabelsToExpression(
     settings: LabelSettings, usUnits: Boolean, speedProperty: String = "speed"
@@ -82,10 +80,10 @@ internal fun contextVehicleLabelExpression(
     // also accepts extended coach types from a selected trip's static GTFS metadata.
     return switch(
         input = get("route_type").cast<FloatValue>(),
-        case(label = listOf(3, 11), output = label(settings.bus)),
-        case(label = (200..209).toList(), output = label(settings.coach)),
-        case(label = listOf(0, 1, 5, 7, 12), output = label(settings.localrail)),
-        case(label = 2, output = label(settings.intercityrail)),
+        branch(label = listOf(3, 11), output = label(settings.bus)),
+        branch(label = (200..209).toList(), output = label(settings.coach)),
+        branch(label = listOf(0, 1, 5, 7, 12), output = label(settings.localrail)),
+        branch(label = 2, output = label(settings.intercityrail)),
         fallback = label(settings.other)
     )
 }

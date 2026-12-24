@@ -18,16 +18,14 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.interpolate
-import org.maplibre.compose.expressions.dsl.linear
-import org.maplibre.compose.expressions.dsl.zoom
-import org.maplibre.compose.expressions.value.IconPitchAlignment
-import org.maplibre.compose.expressions.value.IconRotationAlignment
-import org.maplibre.compose.expressions.value.SymbolAnchor
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.GeoJsonSource
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.interpolate
+import org.maplibre.compose.expression.dsl.linear
+import org.maplibre.compose.expression.dsl.zoom
+import org.maplibre.compose.expression.value.IconPitchAlignment
+import org.maplibre.compose.expression.value.IconRotationAlignment
+import org.maplibre.compose.expression.value.SymbolAnchor
 
 private const val HEADING_SMOOTHING = 0.2f
 private const val SENSOR_SMOOTHING = 0.15f

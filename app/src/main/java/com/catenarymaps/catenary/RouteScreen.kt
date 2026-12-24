@@ -67,11 +67,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.camera.CameraState
-import org.maplibre.compose.expressions.value.BooleanValue
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonSource
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.value.BooleanValue
+import org.maplibre.compose.source.GeoJsonData
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection

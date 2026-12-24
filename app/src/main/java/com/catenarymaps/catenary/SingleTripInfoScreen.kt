@@ -91,10 +91,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.value.BooleanValue
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonSource
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.value.BooleanValue
+import org.maplibre.compose.source.GeoJsonData
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString

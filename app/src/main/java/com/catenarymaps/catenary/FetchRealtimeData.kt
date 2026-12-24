@@ -7,7 +7,6 @@ import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import org.maplibre.compose.camera.CameraState
 
 private const val TAG = "FetchRealtimeData"
 

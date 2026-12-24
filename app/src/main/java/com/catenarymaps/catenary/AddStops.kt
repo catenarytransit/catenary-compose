@@ -7,39 +7,32 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.dsl.Feature.get
-import org.maplibre.compose.expressions.dsl.Feature.has
-import org.maplibre.compose.expressions.dsl.all
-import org.maplibre.compose.expressions.dsl.any
-import org.maplibre.compose.expressions.dsl.coalesce
-import org.maplibre.compose.expressions.dsl.condition
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.contains as dslcontains
-import org.maplibre.compose.expressions.dsl.contains
-import org.maplibre.compose.expressions.dsl.em
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.interpolate
-import org.maplibre.compose.expressions.dsl.linear
-import org.maplibre.compose.expressions.dsl.neq
-import org.maplibre.compose.expressions.dsl.not
-import org.maplibre.compose.expressions.dsl.offset
-import org.maplibre.compose.expressions.dsl.plus
-import org.maplibre.compose.expressions.dsl.step
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.dsl.zoom
-import org.maplibre.compose.expressions.value.ColorValue
-import org.maplibre.compose.expressions.value.EquatableValue
-import org.maplibre.compose.expressions.value.StringValue
-import org.maplibre.compose.expressions.value.SymbolAnchor
-import org.maplibre.compose.expressions.value.TextJustify
-import org.maplibre.compose.expressions.value.VectorValue
-import org.maplibre.compose.expressions.value.BooleanValue
-import org.maplibre.compose.expressions.value.NumberValue
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.rememberVectorSource
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.dsl.Feature.get
+import org.maplibre.compose.expression.dsl.Feature.has
+import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.any
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.contains as dslcontains
+import org.maplibre.compose.expression.dsl.contains
+import org.maplibre.compose.expression.dsl.em
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.interpolate
+import org.maplibre.compose.expression.dsl.linear
+import org.maplibre.compose.expression.dsl.neq
+import org.maplibre.compose.expression.dsl.not
+import org.maplibre.compose.expression.dsl.plus
+import org.maplibre.compose.expression.dsl.step
+import org.maplibre.compose.expression.dsl.zoom
+import org.maplibre.compose.expression.value.ColorValue
+import org.maplibre.compose.expression.value.EquatableValue
+import org.maplibre.compose.expression.value.StringValue
+import org.maplibre.compose.expression.value.SymbolAnchor
+import org.maplibre.compose.expression.value.TextJustify
+import org.maplibre.compose.expression.value.ListValue
+import org.maplibre.compose.expression.value.BooleanValue
+import org.maplibre.compose.expression.value.NumberValue
 
 @Composable
 fun AddStops(
@@ -190,13 +183,13 @@ fun AddStops(
 
     // route_type filters
     val rtEq = { v: Int ->
-        (any(get("route_types").cast<VectorValue<EquatableValue>>().dslcontains(const(v))))
+        (any(get("route_types").cast<ListValue<EquatableValue>>().dslcontains(const(v))))
     }
 
     val childrenRtEq = { v: Int ->
         (any(
             get("children_route_types")
-                .cast<VectorValue<EquatableValue>>()
+                .cast<ListValue<EquatableValue>>()
                 .dslcontains(const(v))
         ))
     }
@@ -272,7 +265,7 @@ fun AddStops(
                 16 to const(0.625f).em // 10px
             ),
         // radial 0.5 => y offset +0.5em
-        textOffset = offset(0.em, 0.5.em),
+        textOffset = mapOffset(0.em, 0.5.em),
         textColor = if (isDark) const(Color(0xFFEEE6FE)) else const(Color(0xFF2A2A2A)),
         textHaloColor = if (isDark) const(Color(0xFF0F172A)) else const(Color.White),
         textHaloWidth = const(0.4.dp),
@@ -323,7 +316,7 @@ fun AddStops(
                 13 to const(0.5625f).em, // 9px
                 16 to const(0.6875f).em // 11px
             ),
-        textOffset = offset(0.em, 0.5.em),
+        textOffset = mapOffset(0.em, 0.5.em),
         textColor = if (isDark) const(Color(0xFFEEE6FE)) else const(Color(0xFF2A2A2A)),
         textHaloColor = if (isDark) const(Color(0xFF0F172A)) else const(Color.White),
         textHaloWidth = const(0.6.dp),
@@ -378,7 +371,7 @@ fun AddStops(
                 17 to const(0.625f).em // 10px
             ),
         // radial 1 => y offset +1em
-        textOffset = offset(0.em, 1.em),
+        textOffset = mapOffset(0.em, 1.em),
         textFont = barlowBold,
         textColor = if (isDark) const(Color(0xFFEEE6FE)) else const(Color(0xFF2A2A2A)),
         textHaloColor = if (isDark) const(Color(0xFF0F172A)) else const(Color.White),
@@ -475,9 +468,9 @@ fun AddStops(
             interpolate(
                 type = linear(),
                 input = zoom(),
-                7 to offset(0.em, 0.10.em),
-                10 to offset(0.em, 0.30.em),
-                12 to offset(0.em, 0.60.em)
+                7 to mapOffset(0.em, 0.10.em),
+                10 to mapOffset(0.em, 0.30.em),
+                12 to mapOffset(0.em, 0.60.em)
             ),
         textFont = step(input = zoom(), barlowRegular, 12.0 to barlowMedium),
         textColor = if (isDark) const(Color.White) else const(Color(0xFF2A2A2A)),
@@ -512,7 +505,7 @@ fun AddStops(
                 has("local_ref").not(),
                 get("station_type").cast<StringValue>().eq(const("station")),
                 get("mode_type").cast<StringValue>().eq(const("subway")),
-                get("number_of_associated_stops").cast<NumberValue<EquatableValue>>().neq(const(0))
+                get("number_of_associated_stops").cast<NumberValue<Number>>().neq(const(0))
             ),
         visible = (layerSettings.localrail as LayerCategorySettings).stops
     )
@@ -535,9 +528,9 @@ fun AddStops(
             interpolate(
                 type = linear(),
                 input = zoom(),
-                7 to offset(0.em, 0.10.em),
-                10 to offset(0.em, 0.30.em),
-                12 to offset(0.em, 0.60.em)
+                7 to mapOffset(0.em, 0.10.em),
+                10 to mapOffset(0.em, 0.30.em),
+                12 to mapOffset(0.em, 0.60.em)
             ),
         textFont = step(
             input = zoom(),
@@ -553,7 +546,7 @@ fun AddStops(
             all(
                 get("station_type").cast<StringValue>().eq(const("station")),
                 get("mode_type").cast<StringValue>().eq(const("subway")),
-                get("number_of_associated_stops").cast<NumberValue<EquatableValue>>().neq(const(0))
+                get("number_of_associated_stops").cast<NumberValue<Number>>().neq(const(0))
             ),
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
@@ -636,9 +629,9 @@ fun AddStops(
             interpolate(
                 type = linear(),
                 input = zoom(),
-                7 to offset(0.em, 0.2.em),
-                10 to offset(0.em, 0.3.em),
-                12 to offset(0.em, 0.5.em)
+                7 to mapOffset(0.em, 0.2.em),
+                10 to mapOffset(0.em, 0.3.em),
+                12 to mapOffset(0.em, 0.5.em)
             ),
         textFont = step(input = zoom(), barlowRegular, 12.0 to barlowMedium),
         textColor = if (isDark) const(Color.White) else const(Color(0xFF2A2A2A)),
@@ -671,7 +664,7 @@ fun AddStops(
                     get("station_type").cast<StringValue>().eq(const("tram_stop")),
                     get("station_type").cast<StringValue>().eq(const("halt"))
                 ),
-                get("number_of_associated_stops").cast<NumberValue<EquatableValue>>().neq(const(0)),
+                get("number_of_associated_stops").cast<NumberValue<Number>>().neq(const(0)),
                 any(
                     get("mode_type").cast<StringValue>().eq(const("tram")),
                     get("mode_type").cast<StringValue>().eq(const("light_rail"))
@@ -700,9 +693,9 @@ fun AddStops(
             interpolate(
                 type = linear(),
                 input = zoom(),
-                7 to offset(0.em, 0.2.em),
-                10 to offset(0.em, 0.3.em),
-                12 to offset(0.em, 0.5.em)
+                7 to mapOffset(0.em, 0.2.em),
+                10 to mapOffset(0.em, 0.3.em),
+                12 to mapOffset(0.em, 0.5.em)
             ),
         textFont = step(
             input = zoom(),
@@ -723,7 +716,7 @@ fun AddStops(
                     get("station_type").cast<StringValue>().eq(const("tram_stop")),
                     get("station_type").cast<StringValue>().eq(const("halt"))
                 ),
-                get("number_of_associated_stops").cast<NumberValue<EquatableValue>>().neq(const(0)),
+                get("number_of_associated_stops").cast<NumberValue<Number>>().neq(const(0)),
                 any(
                     get("mode_type").cast<StringValue>().eq(const("tram")),
                     get("mode_type").cast<StringValue>().eq(const("light_rail"))
@@ -812,7 +805,7 @@ fun AddStops(
             ),
         textSize = intercityLabelSize,
         // radial 0.2 => y offset +0.2em
-        textOffset = offset(0.em, 0.2.em),
+        textOffset = mapOffset(0.em, 0.2.em),
         textFont = step(input = zoom(), barlowRegular, 10 to barlowMedium),
         textColor = if (isDark) const(Color.White) else const(Color(0xFF2A2A2A)),
         textHaloColor = if (isDark) const(Color(0xFF0F172A)) else const(Color.White),
@@ -860,11 +853,11 @@ fun AddStops(
             minZoom = minZoomCircle,
             filter =
                 all(
-                    get("importance_level_station").cast<NumberValue<EquatableValue>>()
+                    get("importance_level_station").cast<NumberValue<Number>>()
                         .eq(const(i)),
                     get("rail").cast<BooleanValue>().eq(const(true)),
                     get("mode_type").cast<StringValue>().neq(const("light_rail")),
-                    get("number_of_associated_stops").cast<NumberValue<EquatableValue>>()
+                    get("number_of_associated_stops").cast<NumberValue<Number>>()
                         .neq(const(0))
                 ),
             visible = layerSettings.intercityrail.stops
@@ -876,7 +869,7 @@ fun AddStops(
             sourceLayer = "data",
             textField = get("name").cast(),
             textSize = if (isLevel12) ranked12LabelSize else ranked3456LabelSize,
-            textOffset = offset(0.em, 0.5.em),
+            textOffset = mapOffset(0.em, 0.5.em),
             textFont = barlowBold,
             textColor = if (isDark) const(Color.White) else const(Color(0xFF2A2A2A)),
             textHaloColor = if (isDark) const(Color(0xFF0F172A)) else const(Color.White),
@@ -884,7 +877,7 @@ fun AddStops(
             minZoom = minZoomLabel,
             filter =
                 all(
-                    get("importance_level_station").cast<NumberValue<EquatableValue>>()
+                    get("importance_level_station").cast<NumberValue<Number>>()
                         .eq(const(i)),
                     get("rail").cast<BooleanValue>().eq(const(true))
                 ),
@@ -964,7 +957,7 @@ fun AddStops(
                 16 to const(0.4f).em,
                 18 to const(0.8f).em
             ),
-        textOffset = offset(1.em, 0.em),
+        textOffset = mapOffset(1.em, 0.em),
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
         textFont = barlowBold,

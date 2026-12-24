@@ -2,7 +2,6 @@ package com.catenarymaps.catenary
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.*
-import org.maplibre.compose.camera.CameraState
 import org.maplibre.spatialk.geojson.Position
 
 /**

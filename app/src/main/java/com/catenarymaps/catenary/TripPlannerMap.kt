@@ -14,13 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.nil
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonSource
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.source.GeoJsonData
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
@@ -94,7 +89,7 @@ private fun JourneyMapLines(journey: DirectionsItinerary, focus: JourneyTransfer
                 id = "directions-selected-$index", source = source, color = const(color),
                 width = const(if (focus != null && index in focus.legIndices) 7.dp else 5.dp),
                 opacity = const(1f),
-                dasharray = if (leg.walking) const(listOf(2f, 2f)) else nil()
+                dasharray = if (leg.walking) const(listOf(2f, 2f)) else null
             )
         }
     }

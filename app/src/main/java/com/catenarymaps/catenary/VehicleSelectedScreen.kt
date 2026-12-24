@@ -13,9 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.value.BooleanValue
-import org.maplibre.compose.sources.GeoJsonSource
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.value.BooleanValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight

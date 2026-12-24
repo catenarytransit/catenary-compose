@@ -3,9 +3,7 @@ package com.catenarymaps.catenary
 import android.util.Log
 import androidx.compose.runtime.MutableState
 import kotlinx.coroutines.*
-import org.maplibre.compose.camera.CameraState
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonSource
+import org.maplibre.compose.source.GeoJsonData
 import org.maplibre.spatialk.geojson.FeatureCollection
 
 object TrajectoryManager {

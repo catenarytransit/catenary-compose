@@ -51,4 +51,9 @@ jobs:
           test -n "$apk"
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             unzip -l "$apk" | grep -F "lib/$abi/libcatenary_realtime.so"
+            unzip -l "$apk" | grep -F "lib/$abi/libmaplibre-native-c.so"
           done
+          if unzip -l "$apk" | grep -F "libmaplibre.so"; then
+            echo "Legacy MapLibre SDK must not be bundled with the FFI runtime"
+            exit 1
+          fi

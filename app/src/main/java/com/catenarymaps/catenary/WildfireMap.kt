@@ -15,21 +15,15 @@ import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
-import org.maplibre.compose.expressions.dsl.*
-import org.maplibre.compose.expressions.dsl.Feature.get
-import org.maplibre.compose.expressions.value.*
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.FillLayer
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonOptions
-import org.maplibre.compose.sources.GeoJsonSource
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.expression.dsl.*
+import org.maplibre.compose.expression.dsl.Feature.get
+import org.maplibre.compose.expression.value.*
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.GeoJsonOptions
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
-import org.maplibre.compose.expressions.dsl.offset
 
 private const val TAG = "WildfireMap"
 
@@ -95,29 +89,29 @@ fun createFirePointFeatures(fires: List<WatchdutyFireData>): FeatureCollection<P
 fun WildfireMapLayers(darkMode: Boolean = false) {
     val evacuationCaSource = rememberGeoJsonSource(
         data = GeoJsonData.Uri(EVACUATION_CA_FIRE_URL),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
 
     val laEvacSource = rememberGeoJsonSource(
         data = GeoJsonData.Uri(LOS_ANGELES_EVAC_URL),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
 
     val modisSource = rememberGeoJsonSource(
         data = GeoJsonData.Uri(MODIS_URL),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
 
     val viirsSource = rememberGeoJsonSource(
         data = GeoJsonData.Uri(VIIRS_URL),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
 
     val fireNamesSource = remember {
         GeoJsonSource(
             id = "firenames",
             data = GeoJsonData.Features(FeatureCollection(emptyList<Feature<Point, FireProperties>>())),
-            options = GeoJsonOptions()
+            options = GeoJsonOptions.Standard
         )
     }
 
@@ -153,7 +147,7 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
         minZoom = 5f,
         color = switch(
             input = get("zone_status").cast<StringValue>(),
-            case(label = listOf("Evacuation Warning", "Warning", "Advisory"), output = const(Color(0xFFFFC107))),
+            branch(label = listOf("Evacuation Warning", "Warning", "Advisory"), output = const(Color(0xFFFFC107))),
             fallback = const(Color(0xFFDD3300))
         ),
         opacity = interpolate(
@@ -182,7 +176,7 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
         textFont = const(listOf("NotoSans-Bold")),
         textColor = switch(
             input = get("zone_status").cast<StringValue>(),
-            case(label = listOf("Evacuation Warning", "Warning", "Advisory"), output = const(if (darkMode) Color(0xFFFFD54F) else Color(0xFF9A7100))),
+            branch(label = listOf("Evacuation Warning", "Warning", "Advisory"), output = const(if (darkMode) Color(0xFFFFD54F) else Color(0xFF9A7100))),
             fallback = const(if (darkMode) Color(0xFFCCAAAA) else Color(0xFFCC0000))
         )
     )
@@ -194,7 +188,7 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
         minZoom = 5f,
         color = switch(
             input = get("Label").cast<StringValue>(),
-            case(label = listOf("Warning", "Evacuation Warning"), output = const(Color(0xFFFFC107))),
+            branch(label = listOf("Warning", "Evacuation Warning"), output = const(Color(0xFFFFC107))),
             fallback = const(Color(0xFFDD3300))
         ),
         opacity = interpolate(
@@ -222,7 +216,7 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
         textFont = const(listOf("NotoSans-Bold")),
         textColor = switch(
             input = get("Label").cast<StringValue>(),
-            case(label = listOf("Warning", "Evacuation Warning"), output = const(if (darkMode) Color(0xFFFFD54F) else Color(0xFF9A7100))),
+            branch(label = listOf("Warning", "Evacuation Warning"), output = const(if (darkMode) Color(0xFFFFD54F) else Color(0xFF9A7100))),
             fallback = const(if (darkMode) Color(0xFFCCAAAA) else Color(0xFFCC0000))
         )
     )
@@ -244,10 +238,10 @@ fun WildfireMapLayers(darkMode: Boolean = false) {
         textField = get("name").cast<StringValue>() + const(" ") + get("ha_rounded").cast<StringValue>() + const(
             "ha"
         ),
-        textOffset = offset(
+        textOffset = mapOffset(
             0.em,
             1.5.em
-        ), // Check if DpOffsetValue is correct constructor or if we need offset() DSL
+        ), // Check if DpOffsetValue is correct constructor or if we need mapOffset() DSL
         textAnchor = const(SymbolAnchor.Top),
         textSize = interpolate(
             linear(),

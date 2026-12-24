@@ -11,30 +11,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.dsl.Feature.get
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.step
-import org.maplibre.compose.expressions.dsl.zoom
-import org.maplibre.compose.expressions.dsl.all
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.neq
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.any
-import org.maplibre.compose.expressions.value.BooleanValue
-import org.maplibre.compose.expressions.value.StringValue
-import org.maplibre.compose.expressions.value.ColorValue
-import org.maplibre.compose.expressions.value.EquatableValue
-import org.maplibre.compose.expressions.value.FloatValue
-import org.maplibre.compose.expressions.value.NumberValue
-import org.maplibre.compose.expressions.value.IconRotationAlignment
-import org.maplibre.compose.expressions.value.SymbolAnchor
-import org.maplibre.compose.expressions.value.TextJustify
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonSource
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.dsl.Feature.get
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.step
+import org.maplibre.compose.expression.dsl.zoom
+import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.neq
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.any
+import org.maplibre.compose.expression.value.BooleanValue
+import org.maplibre.compose.expression.value.StringValue
+import org.maplibre.compose.expression.value.ColorValue
+import org.maplibre.compose.expression.value.EquatableValue
+import org.maplibre.compose.expression.value.FloatValue
+import org.maplibre.compose.expression.value.NumberValue
+import org.maplibre.compose.expression.value.IconRotationAlignment
+import org.maplibre.compose.expression.value.SymbolAnchor
+import org.maplibre.compose.expression.value.TextJustify
+import org.maplibre.compose.source.GeoJsonData
 import org.maplibre.spatialk.geojson.FeatureCollection
 
 
@@ -568,12 +565,12 @@ fun LiveDotLayers(
     val styles = getLiveDotStyle(if (category == "coach") "bus" else category, settings, isDark)
 
     val actualBaseFilter = if (category == "other") {
-        all(baseFilter, get("route_type").cast<NumberValue<EquatableValue>>().neq(const(6)))
+        all(baseFilter, get("route_type").cast<NumberValue<Number>>().neq(const(6)))
     } else {
         baseFilter
     }
     val actualBearingFilter = if (category == "other") {
-        all(bearingFilter, get("route_type").cast<NumberValue<EquatableValue>>().neq(const(6)))
+        all(bearingFilter, get("route_type").cast<NumberValue<Number>>().neq(const(6)))
     } else {
         bearingFilter
     }
@@ -674,9 +671,9 @@ fun LiveDotLayers(
     if (category == "other") {
         val tramStyles = getLiveDotStyle("tram", settings, isDark)
         val aerialBaseFilter =
-            all(baseFilter, get("route_type").cast<NumberValue<EquatableValue>>().eq(const(6)))
+            all(baseFilter, get("route_type").cast<NumberValue<Number>>().eq(const(6)))
         val aerialBearingFilter =
-            all(bearingFilter, get("route_type").cast<NumberValue<EquatableValue>>().eq(const(6)))
+            all(bearingFilter, get("route_type").cast<NumberValue<Number>>().eq(const(6)))
 
         CircleLayer(
             id = "${idDots}_aerial",

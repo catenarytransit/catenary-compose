@@ -22,7 +22,7 @@ android {
     )
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
 
@@ -40,8 +40,8 @@ android {
         )
         minSdk = 27
         targetSdk = 37
-        versionCode = 410
-        versionName = "2.0.310"
+        versionCode = 411
+        versionName = "2.0.311"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -98,7 +98,6 @@ dependencies {
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
-    implementation(libs.android.sdk.v1201)
     implementation(libs.maplibre.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.material.icons.extended)

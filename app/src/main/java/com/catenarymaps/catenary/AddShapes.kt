@@ -2,35 +2,29 @@ package com.catenarymaps.catenary
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.dsl.Feature.get
-import org.maplibre.compose.expressions.dsl.all
-import org.maplibre.compose.expressions.dsl.any
-import org.maplibre.compose.expressions.dsl.coalesce
-import org.maplibre.compose.expressions.dsl.condition
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToBoolean
-import org.maplibre.compose.expressions.dsl.convertToColor
-import org.maplibre.compose.expressions.dsl.em
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.interpolate
-import org.maplibre.compose.expressions.dsl.linear
-import org.maplibre.compose.expressions.dsl.not
-import org.maplibre.compose.expressions.dsl.plus
-import org.maplibre.compose.expressions.dsl.step
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.dsl.zoom
-import org.maplibre.compose.expressions.value.BooleanValue
-import org.maplibre.compose.expressions.value.ColorValue
-import org.maplibre.compose.expressions.value.EquatableValue
-import org.maplibre.compose.expressions.value.NumberValue
-import org.maplibre.compose.expressions.value.StringValue
-import org.maplibre.compose.expressions.value.SymbolPlacement
-import org.maplibre.compose.expressions.value.TextPitchAlignment
-import org.maplibre.compose.expressions.value.TextUnitValue
-import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.rememberVectorSource
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.dsl.Feature.get
+import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.any
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToBoolean
+import org.maplibre.compose.expression.dsl.convertToColor
+import org.maplibre.compose.expression.dsl.em
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.interpolate
+import org.maplibre.compose.expression.dsl.linear
+import org.maplibre.compose.expression.dsl.not
+import org.maplibre.compose.expression.dsl.plus
+import org.maplibre.compose.expression.dsl.step
+import org.maplibre.compose.expression.dsl.zoom
+import org.maplibre.compose.expression.value.BooleanValue
+import org.maplibre.compose.expression.value.ColorValue
+import org.maplibre.compose.expression.value.EquatableValue
+import org.maplibre.compose.expression.value.NumberValue
+import org.maplibre.compose.expression.value.StringValue
+import org.maplibre.compose.expression.value.SymbolPlacement
+import org.maplibre.compose.expression.value.TextPitchAlignment
+import org.maplibre.compose.expression.value.TextUnitValue
 
 val SHAPES_SOURCES =
     mapOf(
@@ -56,10 +50,10 @@ fun AddShapes(layerSettings: AllLayerSettings) {
     // BUS
 
     // BUS
-    var colorBusLine: org.maplibre.compose.expressions.ast.Expression<ColorValue> =
+    var colorBusLine: org.maplibre.compose.expression.Expression<ColorValue> =
         const("#").plus(get("color").cast()).convertToColor()
 
-    var colorBusLineText: org.maplibre.compose.expressions.ast.Expression<ColorValue> =
+    var colorBusLineText: org.maplibre.compose.expression.Expression<ColorValue> =
         const("#").plus(get("text_color").cast()).convertToColor()
 
     // COACH shapes go before bus so they draw underneath it. More prominent than bus when
@@ -196,9 +190,9 @@ fun AddShapes(layerSettings: AllLayerSettings) {
     val localRailSettings = layerSettings.localrail as LayerCategorySettings
 
     // Common color expressions (same style as your bus code)
-    val colorLine: org.maplibre.compose.expressions.ast.Expression<ColorValue> =
+    val colorLine: org.maplibre.compose.expression.Expression<ColorValue> =
         const("#").plus(get("color").cast()).convertToColor()
-    val colorText: org.maplibre.compose.expressions.ast.Expression<ColorValue> =
+    val colorText: org.maplibre.compose.expression.Expression<ColorValue> =
         const("#").plus(get("text_color").cast()).convertToColor()
 
     /* =========================
@@ -244,7 +238,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
                 )
                     .not(),
                 get("route_type")
-                    .cast<NumberValue<EquatableValue>>()
+                    .cast<NumberValue<Number>>()
                     .eq(const(4))
                     .not()
             )
@@ -313,7 +307,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
             ),
         minZoom = 3.5f,
         visible = otherSettings.shapes,
-        filter = all(get("route_type").cast<NumberValue<EquatableValue>>().eq(const(4))),
+        filter = all(get("route_type").cast<NumberValue<Number>>().eq(const(4))),
         dasharray = const(listOf(2f, 3f))
     )
 
@@ -353,7 +347,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
         visible = intercitySettings.shapes,
         filter =
             all(
-                any(get("route_type").cast<NumberValue<EquatableValue>>().eq(const(2))),
+                any(get("route_type").cast<NumberValue<Number>>().eq(const(2))),
             )
     )
 
@@ -392,7 +386,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
         visible = intercitySettings.labelshapes,
         filter =
             all(
-                any(get("route_type").cast<NumberValue<EquatableValue>>().eq(const(2))),
+                any(get("route_type").cast<NumberValue<Number>>().eq(const(2))),
             )
     )
 
@@ -425,13 +419,13 @@ fun AddShapes(layerSettings: AllLayerSettings) {
             all(
                 any(
                     get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
+                        .cast<NumberValue<Number>>()
                         .eq(const(1)),
                     get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
+                        .cast<NumberValue<Number>>()
                         .eq(const(7)),
                     get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
+                        .cast<NumberValue<Number>>()
                         .eq(const(12))
                 ),
                 all(
@@ -472,13 +466,13 @@ fun AddShapes(layerSettings: AllLayerSettings) {
             all(
                 any(
                     get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
+                        .cast<NumberValue<Number>>()
                         .eq(const(1)),
                     get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
+                        .cast<NumberValue<Number>>()
                         .eq(const(7)),
                     get("route_type")
-                        .cast<NumberValue<EquatableValue>>()
+                        .cast<NumberValue<Number>>()
                         .eq(const(12))
                 )
             )

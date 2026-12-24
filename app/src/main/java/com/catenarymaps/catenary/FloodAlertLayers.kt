@@ -18,13 +18,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
-import org.maplibre.compose.camera.CameraState
-import org.maplibre.compose.expressions.dsl.*
-import org.maplibre.compose.expressions.dsl.Feature.get
-import org.maplibre.compose.expressions.value.*
-import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.*
+import org.maplibre.compose.expression.dsl.*
+import org.maplibre.compose.expression.dsl.Feature.get
+import org.maplibre.compose.expression.value.*
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.GeoJsonOptions
 import org.maplibre.spatialk.geojson.FeatureCollection
 import java.time.Instant
 
@@ -119,11 +117,11 @@ fun FloodAlertLayers(darkMode: Boolean) {
     val markers = remember(active) { active.mapNotNull { it.marker } }
     val outlineSource = rememberGeoJsonSource(
         data = GeoJsonData.Features(FeatureCollection(outlines)),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
     val markerSource = rememberGeoJsonSource(
         data = GeoJsonData.Features(FeatureCollection(markers)),
-        options = GeoJsonOptions()
+        options = GeoJsonOptions.Standard
     )
     LaunchedEffect(outlines) { outlineSource.setData(GeoJsonData.Features(FeatureCollection(outlines))) }
     LaunchedEffect(markers) { markerSource.setData(GeoJsonData.Features(FeatureCollection(markers))) }
