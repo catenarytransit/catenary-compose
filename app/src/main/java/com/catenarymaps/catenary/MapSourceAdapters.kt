@@ -40,3 +40,14 @@ fun rememberVectorSource(uri: String): CatenaryVectorSource {
         override val nativeSource = source
     } }
 }
+
+@Composable
+fun rememberVectorSource(tiles: List<String>, minimumZoom: Int, maximumZoom: Int): CatenaryVectorSource {
+    val source = rememberVectorTileSource(tiles = tiles) {
+        minZoom = minimumZoom
+        maxZoom = maximumZoom
+    }
+    return remember(source) { object : CatenaryVectorSource {
+        override val nativeSource = source
+    } }
+}

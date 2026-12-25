@@ -26,6 +26,9 @@ import org.maplibre.compose.expression.value.SymbolPlacement
 import org.maplibre.compose.expression.value.TextPitchAlignment
 import org.maplibre.compose.expression.value.TextUnitValue
 
+private const val BUS_SHAPES_MIN_ZOOM = 8
+private const val BUS_SHAPES_MAX_ZOOM = 15
+
 val SHAPES_SOURCES =
     mapOf(
         "intercityrailshapes" to "https://birch.catenarymaps.org/shapes_intercity_rail_v2",
@@ -37,7 +40,12 @@ val SHAPES_SOURCES =
 
 @Composable
 fun AddShapes(layerSettings: AllLayerSettings) {
-    val busShapesSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("busshapes"))
+    // Mirror Birch's TileJSON bounds locally, including when older metadata is cached.
+    val busShapesSource = rememberVectorSource(
+        tiles = listOf("https://birch_shapes_bus.catenarymaps.org/shapes_bus/{z}/{x}/{y}"),
+        minimumZoom = BUS_SHAPES_MIN_ZOOM,
+        maximumZoom = BUS_SHAPES_MAX_ZOOM
+    )
     val coachShapesSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("coachshapes"))
     val otherShapesSource = rememberVectorSource(uri = SHAPES_SOURCES.getValue("othershapes"))
     val intercityRailSource =
@@ -114,7 +122,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
                 14 to const(0.30f),
                 16 to const(0.30f),
             ),
-        minZoom = 8f,
+        minZoom = BUS_SHAPES_MIN_ZOOM.toFloat(),
         visible = bus.shapes
     )
 
