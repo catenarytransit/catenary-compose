@@ -376,7 +376,9 @@ internal fun JourneySummary(
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
-                    Column(Modifier.padding(bottom = 12.dp)) {
+                    // The 44dp action buttons overlap the card by 20dp. Keep the footer
+                    // above that overlap, including when the preview has been collapsed.
+                    Column(Modifier.padding(bottom = if (journeyEnded) 28.dp else 12.dp)) {
                         Text(
                             "${planner.originText} → ${planner.destinationText}",
                             fontWeight = endpointFontWeight,
@@ -404,11 +406,11 @@ internal fun JourneySummary(
                                 clock = clock, journeyEnded = journeyEnded
                             )
                         }
+                        if (journeyEnded) JourneyEndedText(Modifier.padding(horizontal = 12.dp))
                     }
                 }
                 actionContent()
             }
-            if (journeyEnded) JourneyEndedText(Modifier.padding(horizontal = 32.dp, vertical = 4.dp))
         }
         if (failed) Text(
             stringResource(R.string.directions_save_error),
