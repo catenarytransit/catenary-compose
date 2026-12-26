@@ -9,12 +9,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
@@ -107,7 +111,10 @@ class JourneySegmentProgressTest {
         compose.onNodeWithText("Origin → Destination", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText(endedLabel).assertDoesNotExist()
         compose.runOnIdle { clock.value = Instant.parse("2026-12-26T10:25:00Z") }
-        compose.onNodeWithText(endedLabel).assertIsDisplayed()
-        compose.onNodeWithText("Origin → Destination", useUnmergedTree = true).assertIsDisplayed()
+        val footer = compose.onNodeWithText(endedLabel, useUnmergedTree = true)
+        footer.assertIsDisplayed().assert(hasAnyAncestor(hasClickAction()))
+        val title = compose.onNodeWithText("Origin → Destination", useUnmergedTree = true)
+        title.assertIsDisplayed()
+        assertTrue(footer.fetchSemanticsNode().boundsInRoot.top >= title.fetchSemanticsNode().boundsInRoot.bottom)
     }
 }

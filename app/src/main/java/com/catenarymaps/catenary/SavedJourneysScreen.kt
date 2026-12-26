@@ -278,22 +278,22 @@ internal fun SavedJourneyCard(
     onClick: () -> Unit
 ) {
     val journeyEnded = rememberJourneyEnded(snapshot.journey, clock)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Card(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = TripPlannerColors.card,
-                contentColor = TripPlannerColors.content
-            )
-        ) {
-            Text(
-                "${snapshot.origin?.name.orEmpty()} → ${snapshot.destination?.name.orEmpty()}",
-                fontWeight = FontWeight.Normal,
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)
-            )
-            JourneyPreviewContent(snapshot.journey, streetUsUnits, clock = clock, journeyEnded = journeyEnded)
-        }
-        if (journeyEnded) JourneyEndedText(Modifier.padding(horizontal = 12.dp))
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = TripPlannerColors.card,
+            contentColor = TripPlannerColors.content
+        )
+    ) {
+        Text(
+            "${snapshot.origin?.name.orEmpty()} → ${snapshot.destination?.name.orEmpty()}",
+            fontWeight = FontWeight.Normal,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)
+        )
+        JourneyPreviewContent(snapshot.journey, streetUsUnits, clock = clock, journeyEnded = journeyEnded)
+        if (journeyEnded) JourneyEndedText(
+            Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+        )
     }
 }
