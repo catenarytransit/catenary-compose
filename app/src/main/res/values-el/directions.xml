@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Επιλογές ταχύτητας και απόστασης για περπάτημα/τρέξιμο/ποδήλατο</string>
     <string name="directions_search">Εύρεση διαδρομών</string>
     <string name="directions_no_journeys">Δεν βρέθηκαν διαδρομές. Δοκιμάστε άλλη ώρα ή αυξήστε τα όρια περπατήματος ή ποδηλάτου.</string>
+    <string name="directions_journey_ended">Η διαδρομή ολοκληρώθηκε</string>
     <string name="directions_walk">Περπάτημα / Τρέξιμο</string>
     <string name="directions_cycle">Ποδήλατο</string>
     <string name="directions_walk_pace">Ρυθμός περπατήματος: %1$d:%2$02d λεπτά/χλμ. (%3$.1f χλμ./ώρα)</string>

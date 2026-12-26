@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Hastighets- och avståndsalternativ för gång/löpning/cykling</string>
     <string name="directions_search">Sök resor</string>
     <string name="directions_no_journeys">Inga resor hittades. Prova en annan tid eller öka gränserna för gång eller cykling.</string>
+    <string name="directions_journey_ended">Resan avslutad</string>
     <string name="directions_walk">Gå / Spring</string>
     <string name="directions_cycle">Cykla</string>
     <string name="directions_walk_pace">Gångtempo: %1$d:%2$02d min/km (%3$.1f km/h)</string>

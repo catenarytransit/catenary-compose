@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Hastighets- og avstandsvalg for gange/løping/sykling</string>
     <string name="directions_search">Finn reiser</string>
     <string name="directions_no_journeys">Ingen reiser funnet. Prøv et annet tidspunkt eller øk grensene for gange eller sykling.</string>
+    <string name="directions_journey_ended">Reisen er avsluttet</string>
     <string name="directions_walk">Gå / Løp</string>
     <string name="directions_cycle">Sykle</string>
     <string name="directions_walk_pace">Gangtempo: %1$d:%2$02d min/km (%3$.1f km/t)</string>

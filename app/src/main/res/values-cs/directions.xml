@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Možnosti rychlosti a vzdálenosti chůze/běhu/jízdy na kole</string>
     <string name="directions_search">Vyhledat spojení</string>
     <string name="directions_no_journeys">Žádné spojení nenalezeno. Zkuste jiný čas nebo zvyšte limity chůze či jízdy na kole.</string>
+    <string name="directions_journey_ended">Cesta skončila</string>
     <string name="directions_walk">Chůze / Běh</string>
     <string name="directions_cycle">Kolo</string>
     <string name="directions_walk_pace">Tempo chůze: %1$d:%2$02d min/km (%3$.1f km/h)</string>

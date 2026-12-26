@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Snelheids- en afstandsopties voor lopen/hardlopen/fietsen</string>
     <string name="directions_search">Reizen zoeken</string>
     <string name="directions_no_journeys">Geen reizen gevonden. Probeer een andere tijd of verhoog de loop- of fietslimieten.</string>
+    <string name="directions_journey_ended">Reis beëindigd</string>
     <string name="directions_walk">Lopen / Hardlopen</string>
     <string name="directions_cycle">Fietsen</string>
     <string name="directions_walk_pace">Looptempo: %1$d:%2$02d min/km (%3$.1f km/h)</string>

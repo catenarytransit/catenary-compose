@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Gyaloglás/futás/kerékpározás sebesség- és távolságbeállításai</string>
     <string name="directions_search">Útvonalak keresése</string>
     <string name="directions_no_journeys">Nem található útvonal. Próbáljon más időpontot, vagy növelje a gyaloglási vagy kerékpározási korlátokat.</string>
+    <string name="directions_journey_ended">Az utazás véget ért</string>
     <string name="directions_walk">Gyaloglás / Futás</string>
     <string name="directions_cycle">Kerékpározás</string>
     <string name="directions_walk_pace">Gyaloglási tempó: %1$d:%2$02d perc/km (%3$.1f km/h)</string>

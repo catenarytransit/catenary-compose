@@ -64,10 +64,13 @@ internal fun JourneySummary(
     landscapeStrip: Boolean = false,
     detailsContent: (@Composable () -> Unit)? = null,
     onMapAction: (() -> Unit)? = null,
-    mapActionShowsList: Boolean = planner.usingMap
+    mapActionShowsList: Boolean = planner.usingMap,
+    endpointFontWeight: FontWeight = FontWeight.Bold
 ) {
     val journey = planner.selectedJourney ?: return
     val visibleJourney = rememberLiveJourney(journey)
+    val clock = rememberJourneyClock()
+    val journeyEnded = rememberJourneyEnded(visibleJourney, clock)
     val activityContext = LocalContext.current
     val context = activityContext.applicationContext
     // Stored with the notifier installation credentials; excluded from Android backup.
@@ -320,7 +323,7 @@ internal fun JourneySummary(
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 12.dp),
-                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontWeight = endpointFontWeight, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = TripPlannerColors.content
                 )
             }
@@ -341,6 +344,7 @@ internal fun JourneySummary(
             }
         }
         if (landscapeStrip) {
+            if (journeyEnded) JourneyEndedText(Modifier.padding(horizontal = 32.dp, vertical = 4.dp))
             // Fixed header above, scrollable journey legs in the middle, fixed actions below.
             Box(Modifier
                 .weight(1f)
@@ -375,7 +379,7 @@ internal fun JourneySummary(
                     Column(Modifier.padding(bottom = 12.dp)) {
                         Text(
                             "${planner.originText} → ${planner.destinationText}",
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = endpointFontWeight,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)
@@ -395,18 +399,33 @@ internal fun JourneySummary(
                                     ))).toInt()
                                 layout(preview.width, height) { preview.placeRelative(0, 0) }
                             }) {
-                            JourneyPreviewContent(visibleJourney, streetUsUnits, stableIdentity = identity)
+                            JourneyPreviewContent(
+                                visibleJourney, streetUsUnits, stableIdentity = identity,
+                                clock = clock, journeyEnded = journeyEnded
+                            )
                         }
                     }
                 }
                 actionContent()
             }
+            if (journeyEnded) JourneyEndedText(Modifier.padding(horizontal = 32.dp, vertical = 4.dp))
         }
         if (failed) Text(
             stringResource(R.string.directions_save_error),
             color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 20.dp)
         )
     }
+}
+
+@Composable
+internal fun JourneyEndedText(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(R.string.directions_journey_ended),
+        modifier = modifier,
+        fontWeight = FontWeight.Normal,
+        style = MaterialTheme.typography.bodyMedium,
+        color = TripPlannerColors.content
+    )
 }
 
 @Composable

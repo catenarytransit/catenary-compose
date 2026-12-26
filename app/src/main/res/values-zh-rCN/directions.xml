@@ -15,6 +15,7 @@
     <string name="directions_speed_options">步行/跑步/骑行速度和距离选项</string>
     <string name="directions_search">查找路线</string>
     <string name="directions_no_journeys">未找到路线。请尝试其他时间，或增加步行或骑行限制。</string>
+    <string name="directions_journey_ended">行程已结束</string>
     <string name="directions_walk">步行 / 跑步</string>
     <string name="directions_cycle">骑行</string>
     <string name="directions_walk_pace">步行配速：%1$d:%2$02d 分钟/公里（%3$.1f 公里/小时）</string>

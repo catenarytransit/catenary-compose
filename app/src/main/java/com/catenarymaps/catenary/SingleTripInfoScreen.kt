@@ -2835,152 +2835,16 @@ fun TripProgressIndicator(
 
         if (filledDot) drawCircle(color = dotNeutralColor, radius = dotRadius, center = center)
 
-        // Keep journey endpoints in full contrast when a vehicle is at the stop.
-        if (isAtStop && dotColor == null) {
-            drawCircle(color = color, radius = dotRadius * 0.8f, center = center)
-        }
-
-        // Keep the route-color center; the moving dot follows the segment color.
+        // The same marker is used on the horizontal journey-summary progress rail.
         val movingMarkerColor = if (isBottomDashed) cancellationColor else color
-        // Moving Dot Interpolation
+        val markerSurface = if (isDark) Color.Black else Color.White
         if (movingDotProgress != null) {
-            // progress is 0.0 to 1.0 representing travel from THIS stop to NEXT stop.
-            // In the UI, the line goes from `hCenter` (this dot) to `size.height +
-            // nextDotOffset?`
-            // But we only render within this item's box.
-            // The line segment for "next" stop starts at hCenter and goes down to
-            // size.height.
-            // Actually, the "Pearl Chain" column in `StopListItem` is
-            // `fillMaxHeight()`.
-            // The next stop's dot is in the NEXT item.
-            // So we need to compute where the dot is relative to THIS item's height.
-
-            // Svelte logic: top: calc(${movingDotProgress * 100}% + 0.25rem);
-            // This suggests it moves relative to the segment height.
-            // In Compose, `TripProgressIndicator` is inside a Box of height
-            // `IntrinsicSize.Min`
-            // (the row height).
-            // But wait, the row height is just the stop info. The "line" connects
-            // stops.
-            // The `TripProgressIndicator` draws the line from top to bottom of THIS
-            // row.
-            // If the vehicle is between this stop and the next, it should appear on the
-            // bottom half
-            // of the line?
-            // No, strictly speaking:
-            // Stop N (Line spans from Top to Bottom of Stop N row).
-            // Stop N+1 (Line spans from Top to Bottom of Stop N+1 row).
-            // The visual gap between stops is represented by the height of the rows +
-            // any spacers.
-            // Our logic `movingDotSegmentIdx = i` means vehicle is between Stop i and
-            // Stop i+1.
-            // Visually, it should slide from Stop i's dot down to Stop i+1's dot.
-            // BUT `TripProgressIndicator` only knows about its own bounds.
-            // If the row for Stop i is 100px tall, and Stop i+1 is 100px tall.
-            // And Spacer is 0.
-            // Current `TripProgressIndicator` draws:
-            // Top Line: Top to hCenter (Dot)
-            // Bottom Line: hCenter to Bottom.
-
-            // So if progress = 0 (Departing Stop i), dot is at hCenter.
-            // If progress = 1 (Arriving Stop i+1), dot should be at Stop i+1's hCenter.
-            // Since we clip to `TripProgressIndicator` bounds, we can only draw until
-            // `size.height`.
-            // We can't draw into the next item's canvas easily.
-
-            // HOWEVER, we are inside a `LazyColumn`.
-            // Svelte implementation uses `absolute` positioning on the " Pearl Chain
-            // Column" which
-            // might span?
-            // checking Svelte again...
-            // It puts the dot in the `td` for the segment.
-            // `style={background-color: ...; top: calc(${moving_dot_progress * 100}% +
-            // 0.25rem);
-            // ...}`
-            // It seems it thinks the segment is just that `td`.
-            // If the `td` height covers the whole gap, then yes.
-
-            // In Compose:
-            // `TripProgressIndicator` fills the `Timeline (Dot + Lines)` Box which is
-            // `fillMaxHeight()` of the Row.
-            // The Row contains the Stop info.
-            // So the height of `TripProgressIndicator` is roughly the height of the
-            // StopItem.
-            // The distance from Stop i to Stop i+1 is effectively the height of Stop i
-            // (center to
-            // bottom) + height of Stop i+1 (top to center)?
-            // Actually, `StopListItem` is the whole row.
-            // So `TripProgressIndicator` covers the whole row.
-            // Dot is at `dotOffset` (16.dp = 32.dp/2).
-            // `hCenter` is `dotOffset`.
-            // Bottom of this canvas is `size.height`.
-            // The next dot is at `nextItem.hCenter` (which is relative to next item).
-            // So the distance is `(size.height - hCenter) + (nextItem.hCenter)`.
-            // Roughly `size.height`. (Assuming uniform height and centering).
-
-            // Let's approximate:
-            // We draw the dot at `hCenter + progress * (size.height)`.
-            // This will look like it moves from the stop dot down to the bottom of the
-            // row.
-            // Once it passes the bottom, it's "in" the next row (conceptually).
-            // But simpler: Svelte uses `top: progress * 100%`.
-            // If we assume the visual segment is just this row's representation...
-            // Let's try drawing at `hCenter + movingDotProgress * (size.height -
-            // hCenter +
-            // something?)`
-            // Or just `hCenter + movingDotProgress * (someDist)`.
-            // If we draw strictly within bounds, the dot disappears when it hits
-            // bottom.
-            // But the next one takes over? No, `movingDotSegmentIdx` is only `i`.
-            // So when `i` becomes `i+1`, progress resets to 0 (Departing i+1).
-            // Wait, `lastDepartedIdx` is `i`.
-            // So `progress` 0 -> 1 is explicitly travel from `i` to `i+1`.
-            // If we only draw in `i`, we need to cover the full visual distance to
-            // `i+1`.
-            // Since `LazyColumn` clips items? Actually `Canvas` clips by default? No,
-            // `drawRect`
-            // doesn't clip unless `clipToBounds` modifier is used.
-            // `TripProgressIndicator` logic:
-            // `drawCircle` at `Offset(wCenter, hCenter + movingDotProgress *
-            // (totalDistanceToNextDot))`
-            // `totalDistanceToNextDot` is roughly `size.height` (if rows are equal and
-            // dot is
-            // centered or fixed from top).
-            // Since dot is fixed offset from top (`dotOffset`=16dp), and item height is
-            // variable...
-            // distance = (size.height - dotOffset) + (nextDotOffset).
-            // nextDotOffset is also 16dp.
-            // So distance = size.height.
-            // So `y = hCenter + movingDotProgress * size.height`?
-            // if progress=0, y = hCenter. Correct.
-            // if progress=1, y = hCenter + size.height = 16dp + height.
-            // The next dot is at 16dp from NEXT top.
-            // Start of next top is `size.height` of this one.
-            // So 16dp into next one is `size.height + 16dp`.
-            // So target Y is `size.height + 16dp`.
-            // Current Y is `16dp`.
-            // Delta is `size.height`.
-            // So yes, `y = hCenter + movingDotProgress * size.height`.
-
+            // Stop-to-stop interpolation is supplied by the single-trip view model.
             val targetY = hCenter + movingDotProgress * size.height
-            drawCircle(
-                color = movingMarkerColor,
-                radius =
-                    dotRadius * 1.0f, // Make "moving" dot slightly distinctive?
-                // Svelte uses
-                // size similar to normal dot?
-                center = Offset(wCenter, targetY)
-            )
-            // Pulse ring
-            drawCircle(
-                color = movingMarkerColor,
-                radius = dotRadius,
-                center = Offset(wCenter, targetY),
-                style =
-                    androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 2.dp.toPx()
-                    )
-            )
+            drawTransitProgressDot(movingMarkerColor, markerSurface, Offset(wCenter, targetY), dotRadius)
+        } else if (isAtStop && (dotColor == null || !dotOutsideJourneySegment)) {
+            // Also show the marker during dwell at a stop in the selected journey.
+            drawTransitProgressDot(if (isCancelledStop) cancellationColor else color, markerSurface, center)
         }
     }
 }

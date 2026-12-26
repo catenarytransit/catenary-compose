@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Opcións de velocidade e distancia a pé/correndo/en bicicleta</string>
     <string name="directions_search">Buscar viaxes</string>
     <string name="directions_no_journeys">Non se atoparon viaxes. Proba outra hora ou aumenta os límites a pé ou en bicicleta.</string>
+    <string name="directions_journey_ended">Viaxe rematada</string>
     <string name="directions_walk">Camiñar / Correr</string>
     <string name="directions_cycle">Bicicleta</string>
     <string name="directions_walk_pace">Ritmo a pé: %1$d:%2$02d min/km (%3$.1f km/h)</string>
