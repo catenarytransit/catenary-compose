@@ -1,6 +1,8 @@
 //! Native state for the Spruce map feed. No Android dependencies in the engine.
 mod presentation;
 mod trajectories;
+mod trip_location;
+mod trip_location_jni;
 mod vehicles;
 
 use jni::{objects::{JObject, JString}, sys::{jlong, jstring}, JNIEnv};
@@ -143,3 +145,4 @@ mod backend_contract {
         assert_eq!(frame["rail"][0]["coordinates"],json!([-117.5,34.0]));
     }
 }
+

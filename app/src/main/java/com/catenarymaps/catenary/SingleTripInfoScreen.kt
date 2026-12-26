@@ -85,9 +85,14 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -139,28 +144,12 @@ private fun contextStopMapLabel(stopName: String, labelPrefix: String?): String 
 }
 
 private const val EARTH_RADIUS_METERS = 6_371_000.0
-private const val USER_AT_STOP_RADIUS_METERS = 5.0
 private const val MAX_NEARBY_STOP_DISTANCE_METERS = 1_000.0
 
 private data class ShapeProjection(
     val distanceToShapeMeters: Double,
     val distanceAlongShapeMeters: Double
 )
-
-private data class UserTripMarker(
-    val atStopIndex: Int? = null,
-    val segmentIndex: Int? = null,
-    val segmentProgress: Float? = null
-)
-
-private fun tripShapeProximityThresholdMeters(routeType: Int?): Double? {
-    return when (routeType) {
-        0, 3 -> 100.0 // Tram / bus
-        1 -> 200.0 // Metro / subway
-        2 -> 100.0 // Intercity rail
-        else -> null
-    }
-}
 
 private fun tripDistanceMeters(
     latitudeA: Double,
@@ -392,64 +381,6 @@ private fun TripStoptime.mapPosition(): Position? {
     return Position(lon, lat)
 }
 
-private fun userTripMarker(
-    latitude: Double,
-    longitude: Double,
-    routeType: Int?,
-    stopTimes: List<StopTimeCleaned>,
-    shape: List<Position>
-): UserTripMarker? {
-    val proximityThreshold = tripShapeProximityThresholdMeters(routeType) ?: return null
-    if (stopTimes.isEmpty() || shape.size < 2) return null
-
-    val userProjection =
-        projectPointOntoTripShape(latitude, longitude, shape) ?: return null
-    if (userProjection.distanceToShapeMeters > proximityThreshold) return null
-
-    val nearestStop = stopTimes.mapIndexedNotNull { index, stopTime ->
-        val position = stopTime.raw.mapPosition() ?: return@mapIndexedNotNull null
-        index to tripDistanceMeters(latitude, longitude, position.latitude, position.longitude)
-    }.minByOrNull { it.second }
-    if (nearestStop != null && nearestStop.second <= USER_AT_STOP_RADIUS_METERS) {
-        return UserTripMarker(atStopIndex = nearestStop.first)
-    }
-
-    // Project stops in trip order so loops/crossings do not move later stops backwards
-    // on the encoded shape.
-    val stopMeasures = mutableListOf<Double>()
-    var minimumAlongMeters = 0.0
-    for (stopTime in stopTimes) {
-        // Without a position we cannot safely locate this segment on the shape.
-        val position = stopTime.raw.mapPosition() ?: return null
-        val projection =
-            projectPointOntoTripShape(
-                position.latitude,
-                position.longitude,
-                shape,
-                minAlongMeters = minimumAlongMeters
-            ) ?: return null
-        stopMeasures.add(projection.distanceAlongShapeMeters)
-        minimumAlongMeters = projection.distanceAlongShapeMeters
-    }
-
-    for (index in 0 until stopMeasures.lastIndex) {
-        val start = stopMeasures[index]
-        val end = stopMeasures[index + 1]
-        if (end <= start) continue
-        if (userProjection.distanceAlongShapeMeters in start..end) {
-            val progress =
-                ((userProjection.distanceAlongShapeMeters - start) / (end - start))
-                    .coerceIn(0.0, 1.0)
-            return UserTripMarker(
-                segmentIndex = index,
-                segmentProgress = progress.toFloat()
-            )
-        }
-    }
-
-    return null
-}
-
 private fun formatTripStopDistance(distanceMeters: Double, usUnits: Boolean): String =
     formatDistanceMeters(distanceMeters, usUnits)
 
@@ -632,34 +563,67 @@ fun SingleTripInfoScreen(
         shouldShortenTrainStationStops(tripRouteType, stopTimes.map { it.raw.name })
     }
 
-    val tripShapeForLocation =
-        remember(tripData?.shape_polyline) {
-            tripData?.shape_polyline
-                ?.let { encoded ->
-                    runCatching {
-                        decodePolyutil(encoded).map { latLng ->
-                            Position(latLng.longitude, latLng.latitude)
+    // Decode the shared map/matching geometry off Main, once per encoded shape.
+    val encodedShape = tripData?.shape_polyline
+    val decodedShapeState = remember(encodedShape) { mutableStateOf(emptyList<Position>()) }
+    LaunchedEffect(encodedShape) {
+        decodedShapeState.value = withContext(Dispatchers.Default) {
+            encodedShape?.let { encoded ->
+                runCatching {
+                    decodePolyutil(encoded).map { Position(it.longitude, it.latitude) }
+                }.getOrDefault(emptyList())
+            }.orEmpty()
+        }
+    }
+    val tripShapeForLocation = decodedShapeState.value
+
+    // Realtime-only stop updates never change coordinates or shape. The initial
+    // trip response owns the geometry, while the cleaned list owns the times.
+    val matchingStops = remember(tripData?.stoptimes) {
+        tripData?.stoptimes?.map { it.mapPosition() }.orEmpty()
+    }
+    val latestLocation by rememberUpdatedState(currentLocation)
+    val markerState = remember(tripStore, tripShapeForLocation, matchingStops, tripRouteType) {
+        mutableStateOf<UserTripMarker?>(null)
+    }
+    LaunchedEffect(markerState) {
+        val routeType = tripRouteType ?: return@LaunchedEffect
+        if (routeType !in 0..3 || matchingStops.isEmpty() || tripShapeForLocation.size < 2) {
+            return@LaunchedEffect
+        }
+        // Keep the index alive for the geometry revision. snapshotFlow conflates
+        // GPS changes while the index is being built; it observes the latest fix
+        // immediately after construction. Nothing blocks Compose's frame thread.
+        withContext(Dispatchers.Default) {
+            try {
+                // Location permission may be disabled; don't allocate an index
+                // until the screen has at least one usable location fix.
+                snapshotFlow { latestLocation }.filterNotNull().first()
+                val matcher = NativeRealtime.openTripMatcher(tripShapeForLocation, matchingStops)
+                    ?: return@withContext
+                try {
+                    snapshotFlow { latestLocation }.collect { location ->
+                        val marker = location?.let {
+                            matcher.locate(it.first, it.second, routeType)
+                        }
+                        withContext(Dispatchers.Main) {
+                            // A null/newer fix may have arrived during this query.
+                            if (latestLocation == location) markerState.value = marker
                         }
                     }
-                        .getOrDefault(emptyList())
+                } finally {
+                    matcher.close()
                 }
-                .orEmpty()
-        }
-
-    val userLocationMarker =
-        remember(currentLocation, stopTimes, tripRouteType, tripShapeForLocation) {
-            if (currentLocation == null) {
-                null
-            } else {
-                userTripMarker(
-                    latitude = currentLocation.first,
-                    longitude = currentLocation.second,
-                    routeType = tripRouteType,
-                    stopTimes = stopTimes,
-                    shape = tripShapeForLocation
-                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("SingleTripInfo", "Location matching unavailable", e)
+            } catch (e: LinkageError) {
+                android.util.Log.w("SingleTripInfo", "Native location matcher unavailable", e)
             }
         }
+    }
+    val userLocationMarker = if (currentLocation == null) null else markerState.value
 
     val nearbyStopDistances =
         remember(currentLocation, stopTimes, showDistanceToNearbyStops) {
@@ -854,7 +818,7 @@ fun SingleTripInfoScreen(
     val shapeStops = remember(stopTimes) {
         stopTimes.map { it.raw.mapPosition() }
     }
-    LaunchedEffect(tripData, journeyRange, shapeStops) {
+    LaunchedEffect(tripData, journeyRange, shapeStops, tripShapeForLocation) {
         val data = tripData
         val properties = buildJsonObject {
             put("color", JsonPrimitive(data?.color ?: "#FFFFFF"))
