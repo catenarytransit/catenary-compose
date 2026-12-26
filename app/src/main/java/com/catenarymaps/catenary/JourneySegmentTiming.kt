@@ -20,6 +20,9 @@ internal fun Instant?.hasDepartedAt(now: Instant): Boolean =
 
 /** A time-based estimate of a transit leg, using realtime event times when available. */
 internal data class JourneySegmentTiming(val departure: Instant, val arrival: Instant) {
+    /** Boarding is inclusive; at alighting the marker leaves this segment. */
+    fun isActiveAt(now: Instant): Boolean = now >= departure && now < arrival
+
     fun progressAt(now: Instant): Float {
         if (now <= departure) return 0f
         if (now >= arrival) return 1f
@@ -35,3 +38,9 @@ internal fun DirectionsLeg.journeySegmentTiming(): JourneySegmentTiming? {
     val arrival = validJourneyInstant(arrivalCurrent, endTime, arrivalScheduled) ?: return null
     return if (arrival > departure) JourneySegmentTiming(departure, arrival) else null
 }
+
+/** Journey order breaks ties when realtime predictions make consecutive legs overlap. */
+internal fun activeJourneySegmentIndex(
+    timings: List<JourneySegmentTiming?>,
+    now: Instant
+): Int = timings.indexOfFirst { it?.isActiveAt(now) == true }

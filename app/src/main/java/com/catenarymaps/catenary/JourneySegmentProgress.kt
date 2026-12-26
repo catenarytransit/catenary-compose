@@ -43,15 +43,16 @@ internal fun JourneySegmentProgress(
     color: Color,
     surface: Color,
     clock: State<Instant>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    markerVisible: Boolean = true
 ) {
     val timing = remember(leg) { leg.journeySegmentTiming() }
-    Canvas(modifier.then(if (timing != null) Modifier.semantics {
+    Canvas(modifier.then(if (markerVisible && timing != null) Modifier.semantics {
         progressBarRangeInfo = ProgressBarRangeInfo(timing.progressAt(clock.value), 0f..1f)
     } else Modifier)) {
         val y = size.height / 2
         drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
-        if (timing != null && size.width > 0f && size.height > 0f) {
+        if (markerVisible && timing != null && size.width > 0f && size.height > 0f) {
             val halo = 1.5.dp.toPx()
             val radius = minOf(4.dp.toPx(), (minOf(size.width, size.height) / 2 - halo).coerceAtLeast(0f))
             if (radius > 0f) {

@@ -91,4 +91,33 @@ class JourneySegmentTimingTest {
         assertFalse(journey.firstTransitDeparture().hasDepartedAt(time("2026-12-26T10:05:00Z")))
         assertTrue(journey.firstTransitDeparture().hasDepartedAt(time("2026-12-26T10:11:00Z")))
     }
+
+    @Test
+    fun onlyCurrentTransitSegmentIsSelectedBetweenBoardingAndAlighting() {
+        val first = bus.journeySegmentTiming()!!
+        val second = bus.copy(
+            mode = "RAIL", startTime = "2026-12-26T10:30:00Z", endTime = "2026-12-26T11:00:00Z"
+        ).journeySegmentTiming()!!
+        val timings = listOf(null, first, null, second, null)
+        assertEquals(-1, activeJourneySegmentIndex(timings, time("2026-12-26T09:59:59Z")))
+        assertEquals(1, activeJourneySegmentIndex(timings, time("2026-12-26T10:00:00Z")))
+        assertEquals(1, activeJourneySegmentIndex(timings, time("2026-12-26T10:19:59Z")))
+        assertEquals(-1, activeJourneySegmentIndex(timings, time("2026-12-26T10:20:00Z")))
+        assertEquals(-1, activeJourneySegmentIndex(timings, time("2026-12-26T10:29:59Z")))
+        assertEquals(3, activeJourneySegmentIndex(timings, time("2026-12-26T10:30:00Z")))
+        assertEquals(-1, activeJourneySegmentIndex(timings, time("2026-12-26T11:00:00Z")))
+    }
+
+    @Test
+    fun overlappingRealtimeLegsKeepTheMarkerOnTheEarlierLegUntilItsArrival() {
+        val first = bus.copy(serviceArrival = DirectionsEventTime(
+            estimatedTime = "2026-12-26T10:35:00Z"
+        )).journeySegmentTiming()
+        val second = bus.copy(
+            startTime = "2026-12-26T10:30:00Z", endTime = "2026-12-26T11:00:00Z"
+        ).journeySegmentTiming()
+        val timings = listOf(first, second)
+        assertEquals(0, activeJourneySegmentIndex(timings, time("2026-12-26T10:32:00Z")))
+        assertEquals(1, activeJourneySegmentIndex(timings, time("2026-12-26T10:35:00Z")))
+    }
 }

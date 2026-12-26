@@ -1408,6 +1408,12 @@ internal fun JourneyPreviewContent(
         it.previewLegs() to it.previewTimeGroups()
     }
     val visible = preview?.first ?: journey.legs
+    val segmentTimings = remember(visible) { visible.map { it.journeySegmentTiming() } }
+    // Recompose the summary only when the active leg changes. The current dot
+    // still reads the clock in Canvas to move along the rail every second.
+    val activeSegmentIndex by remember(segmentTimings, clock) {
+        derivedStateOf { activeJourneySegmentIndex(segmentTimings, clock.value) }
+    }
     val times = preview?.second ?: PreviewTimeGroups(
         listOf(PreviewTimeMarker(journey.startTime, true, journey.departureTimezone)),
         listOf(PreviewTimeMarker(journey.endTime, true, journey.arrivalTimezone))
@@ -1454,7 +1460,10 @@ internal fun JourneyPreviewContent(
                                         }
                                     }
                                 } else {
-                                    JourneySegmentProgress(leg, color, surface, clock, railModifier)
+                                    JourneySegmentProgress(
+                                        leg, color, surface, clock, railModifier,
+                                        markerVisible = index == activeSegmentIndex
+                                    )
                                 }
                                 if (trailingStreet) LegModeIcon(leg, preview = true)
                             }
