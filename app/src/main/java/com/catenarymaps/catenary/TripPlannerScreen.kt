@@ -155,6 +155,7 @@ internal fun JourneyDetails(
     key(journey.identity()) {
         val liveJourney = rememberLiveJourney(journey)
         val clock = rememberJourneyClock()
+        val journeyEnded = rememberJourneyEnded(liveJourney, clock)
         val initialDetails = remember { journey.detailLegs() to journey.detailLegGroups() }
         // Publish the new leg list and its transfer groups together; never clear the list on a live update.
         val (detailLegs, transferGroups) = rememberRetainedBackgroundValue(
@@ -194,7 +195,7 @@ internal fun JourneyDetails(
             state = state, contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { JourneyEndpoint(planner.origin?.name.orEmpty(), true) }
+            item { JourneyEndpoint(planner.origin?.name.orEmpty(), true, journeyEnded) }
             itemsIndexed(detailLegs) { index, leg ->
                 val transfer = remember(transferGroups, index) {
                     transferFocusAt(transferGroups, index)
@@ -205,10 +206,11 @@ internal fun JourneyDetails(
                     onTripInfo,
                     clock = clock,
                     transfer = transfer,
-                    onOpenTransfer = { transfer?.let(planner::openTransfer) }
+                    onOpenTransfer = { transfer?.let(planner::openTransfer) },
+                    journeyEnded = journeyEnded
                 )
             }
-            item { JourneyEndpoint(planner.destination?.name.orEmpty(), false) }
+            item { JourneyEndpoint(planner.destination?.name.orEmpty(), false, journeyEnded) }
         }
     }
 }
@@ -1397,13 +1399,15 @@ internal fun JourneyPreviewContent(
     streetUsUnits: Boolean,
     stableIdentity: String = journey.identity(),
     clock: State<Instant> = rememberJourneyClock(),
-    dimDepartedText: Boolean = false
+    dimDepartedText: Boolean = false,
+    journeyEnded: Boolean = false
 ) {
     val firstDeparture = remember(journey) { journey.firstTransitDeparture() }
     val departed by remember(firstDeparture, clock, dimDepartedText) {
         derivedStateOf { dimDepartedText && firstDeparture.hasDepartedAt(clock.value) }
     }
-    val textAlpha = if (departed) 0.7f else 1f
+    val timelineAlpha = if (journeyEnded) COMPLETED_JOURNEY_ALPHA else 1f
+    val textAlpha = if (departed || journeyEnded) COMPLETED_JOURNEY_ALPHA else 1f
     val preview = rememberRetainedBackgroundValue(stableIdentity, journey, null as Pair<List<DirectionsLeg>, PreviewTimeGroups>?) {
         it.previewLegs() to it.previewTimeGroups()
     }
@@ -1441,7 +1445,8 @@ internal fun JourneyPreviewContent(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .height(24.dp),
+                                    .height(24.dp)
+                                    .alpha(timelineAlpha),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -1462,7 +1467,7 @@ internal fun JourneyPreviewContent(
                                 } else {
                                     JourneySegmentProgress(
                                         leg, color, surface, clock, railModifier,
-                                        markerVisible = index == activeSegmentIndex
+                                        markerVisible = !journeyEnded && index == activeSegmentIndex
                                     )
                                 }
                                 if (trailingStreet) LegModeIcon(leg, preview = true)
@@ -1557,7 +1562,7 @@ private fun PreviewTimes(markers: List<PreviewTimeMarker>) {
 }
 
 @Composable
-private fun JourneyEndpoint(name: String, first: Boolean) {
+private fun JourneyEndpoint(name: String, first: Boolean, journeyEnded: Boolean) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = TripPlannerColors.card,
@@ -1566,7 +1571,7 @@ private fun JourneyEndpoint(name: String, first: Boolean) {
     ) {
         Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
             ConnectionRow(
-                rail = TripPlannerColors.content,
+                rail = TripPlannerColors.content.copy(alpha = if (journeyEnded) COMPLETED_JOURNEY_ALPHA else 1f),
                 pearl = true,
                 first = first,
                 last = !first
@@ -1584,6 +1589,7 @@ private fun ConnectionRow(
     platformTextStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     pearl: Boolean = false,
     first: Boolean = false, last: Boolean = false, dotted: Boolean = false,
+    timeAlpha: Float = 1f,
     content: @Composable RowScope.() -> Unit
 ) {
     // Anchor the pearl to the clock's first line, not the combined clock + delay stack.
@@ -1595,7 +1601,7 @@ private fun ConnectionRow(
             .height(IntrinsicSize.Min),
         verticalAlignment = if (alignClock) Alignment.Top else Alignment.CenterVertically
     ) {
-        Column(Modifier.width(68.dp), horizontalAlignment = Alignment.End) {
+        Column(Modifier.width(68.dp).alpha(timeAlpha), horizontalAlignment = Alignment.End) {
             Text(
                 time, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.End
@@ -1662,7 +1668,8 @@ internal fun JourneyLegDetails(
     onTripInfo: ((CatenaryStackEnum.SingleTrip) -> Unit)?,
     clock: State<Instant> = rememberJourneyClock(),
     transfer: JourneyTransferFocus? = null,
-    onOpenTransfer: () -> Unit = {}
+    onOpenTransfer: () -> Unit = {},
+    journeyEnded: Boolean = false
 ) {
     var expanded by remember(leg.ramondaIdentity(), leg.from?.stopId, leg.to?.stopId) { mutableStateOf(false) }
     val shortenStationSuffix = remember(leg) {
@@ -1674,8 +1681,10 @@ internal fun JourneyLegDetails(
     val surface = TripPlannerColors.card
     val rawRail = legColor(leg)
     // Keep near-white/black route colors visible against the current card surface.
-    val rail = if (leg.street) TripPlannerColors.secondaryContent
+    val railColor = if (leg.street) TripPlannerColors.secondaryContent
     else if (kotlin.math.abs(rawRail.luminance() - surface.luminance()) < 0.15f) TripPlannerColors.content else rawRail
+    val timelineAlpha = if (journeyEnded) COMPLETED_JOURNEY_ALPHA else 1f
+    val rail = railColor.copy(alpha = railColor.alpha * timelineAlpha)
     Card(
         modifier = Modifier.fillMaxWidth().then(
             if (transfer != null) Modifier.clickable(
@@ -1704,7 +1713,8 @@ internal fun JourneyLegDetails(
                 }
                 val samePlatform = transfer?.samePlatform == true
                 ConnectionRow(
-                    rail, time = if (samePlatform) "" else directionsDuration(leg.seconds), dotted = true
+                    rail, time = if (samePlatform) "" else directionsDuration(leg.seconds),
+                    dotted = true, timeAlpha = timelineAlpha
                 ) {
                     LegModeIcon(leg)
                     Text(
@@ -1729,7 +1739,7 @@ internal fun JourneyLegDetails(
                     leg.from?.estimatedQuay ?: leg.fromPlatform ?: leg.from?.plannedQuay
                     ?: leg.from?.platform ?: leg.from?.platformCode ?: "",
                     delaySeconds = leg.departureDelaySeconds,
-                    pearl = true, first = true
+                    pearl = true, first = true, timeAlpha = timelineAlpha
                 ) {
                     Text(
                         displayTrainStationStopName(
@@ -1819,7 +1829,8 @@ internal fun JourneyLegDetails(
                         if (remember(leg) { leg.journeySegmentTiming() } != null) {
                             JourneySegmentProgress(
                                 leg, rail, surface, clock,
-                                Modifier.fillMaxWidth().height(16.dp)
+                                Modifier.fillMaxWidth().height(16.dp),
+                                markerVisible = !journeyEnded
                             )
                         }
                     }
@@ -1864,7 +1875,7 @@ internal fun JourneyLegDetails(
                                 ?: stop.serviceArrival?.estimatedTime,
                             stop.serviceDeparture?.timetabledTime
                                 ?: stop.serviceArrival?.timetabledTime
-                        ), pearl = true
+                        ), pearl = true, timeAlpha = timelineAlpha
                     ) {
                         Text(
                             displayTrainStationStopName(stop.name, shortenStationSuffix),
@@ -1877,7 +1888,7 @@ internal fun JourneyLegDetails(
                     leg.to?.estimatedQuay ?: leg.toPlatform ?: leg.to?.plannedQuay
                     ?: leg.to?.platform ?: leg.to?.platformCode ?: "",
                     delaySeconds = leg.arrivalDelaySeconds,
-                    pearl = true, last = true
+                    pearl = true, last = true, timeAlpha = timelineAlpha
                 ) {
                     Text(
                         displayTrainStationStopName(leg.to?.name.orEmpty(), shortenStationSuffix),

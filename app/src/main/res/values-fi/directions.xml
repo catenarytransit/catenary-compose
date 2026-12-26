@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Kävelyn/juoksun/pyöräilyn nopeus- ja etäisyysasetukset</string>
     <string name="directions_search">Hae matkoja</string>
     <string name="directions_no_journeys">Matkoja ei löytynyt. Kokeile toista aikaa tai kasvata kävelyn tai pyöräilyn rajoja.</string>
+    <string name="directions_journey_ended">Matka päättynyt</string>
     <string name="directions_walk">Kävele / Juokse</string>
     <string name="directions_cycle">Pyöräile</string>
     <string name="directions_walk_pace">Kävelyvauhti: %1$d:%2$02d min/km (%3$.1f km/h)</string>

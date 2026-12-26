@@ -15,6 +15,7 @@
     <string name="directions_speed_options">걷기/달리기/자전거 속도 및 거리 설정</string>
     <string name="directions_search">경로 찾기</string>
     <string name="directions_no_journeys">경로를 찾을 수 없습니다. 다른 시간을 선택하거나 걷기 또는 자전거 제한을 늘려 보세요.</string>
+    <string name="directions_journey_ended">여정 종료</string>
     <string name="directions_walk">걷기 / 달리기</string>
     <string name="directions_cycle">자전거</string>
     <string name="directions_walk_pace">걷기 페이스: %1$d:%2$02d 분/km (%3$.1f km/h)</string>

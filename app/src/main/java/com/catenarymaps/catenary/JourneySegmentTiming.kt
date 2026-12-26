@@ -11,6 +11,38 @@ private fun validJourneyInstant(vararg candidates: String?): Instant? =
 private fun DirectionsLeg.progressDeparture(): Instant? =
     validJourneyInstant(departureCurrent, startTime, departureScheduled)
 
+private fun DirectionsLeg.progressArrival(): Instant? =
+    validJourneyInstant(arrivalCurrent, endTime, arrivalScheduled)
+
+/**
+ * The journey is over only after its destination and every known leg event are in the past.
+ * Live transit arrivals can overrun the original itinerary end, particularly with an egress walk.
+ */
+internal fun DirectionsItinerary.estimatedJourneyEnd(): Instant? {
+    val itineraryEnd = validJourneyInstant(endTime) ?: return null
+    val lastEvent = legs.asSequence()
+        .flatMap { sequenceOf(it.progressDeparture(), it.progressArrival()) }
+        .filterNotNull()
+        .maxOrNull()
+    var end = maxOf(itineraryEnd, lastEvent ?: itineraryEnd)
+
+    val lastTransit = legs.indexOfLast { !it.street }
+    if (lastTransit >= 0 && lastTransit < legs.lastIndex) {
+        val alighting = legs[lastTransit].progressArrival()
+        val egressStart = legs[lastTransit + 1].progressDeparture()
+        if (alighting != null && egressStart != null && alighting > egressStart) {
+            // Realtime updates can move alighting later without retiming the saved egress legs.
+            val egressEnd = legs.last().progressArrival() ?: itineraryEnd
+            val egressDuration = Duration.between(egressStart, egressEnd)
+            if (!egressDuration.isNegative) {
+                val delayedEnd = runCatching { alighting.plus(egressDuration) }.getOrNull()
+                if (delayedEnd != null) end = maxOf(end, delayedEnd)
+            }
+        }
+    }
+    return end
+}
+
 /** The first boarding time, not the start of the access walk or cycle. */
 internal fun DirectionsItinerary.firstTransitDeparture(): Instant? =
     legs.firstOrNull { !it.street }?.progressDeparture()
@@ -35,7 +67,7 @@ internal data class JourneySegmentTiming(val departure: Instant, val arrival: In
 internal fun DirectionsLeg.journeySegmentTiming(): JourneySegmentTiming? {
     if (street || cancelled) return null
     val departure = progressDeparture() ?: return null
-    val arrival = validJourneyInstant(arrivalCurrent, endTime, arrivalScheduled) ?: return null
+    val arrival = progressArrival() ?: return null
     return if (arrival > departure) JourneySegmentTiming(departure, arrival) else null
 }
 

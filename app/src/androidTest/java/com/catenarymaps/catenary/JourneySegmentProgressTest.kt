@@ -10,6 +10,9 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import org.junit.Rule
@@ -81,5 +84,30 @@ class JourneySegmentProgressTest {
         compose.onNode(progress(0.25f), useUnmergedTree = true).assertExists()
         compose.runOnIdle { clock.value = Instant.parse("2026-12-26T10:50:00Z") }
         compose.onAllNodes(anyProgress, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun savedJourneyShowsLocalizedEndedTextOnlyOnceItReachesTheDestination() {
+        val walk = DirectionsLeg(
+            mode = "WALK", startTime = leg.endTime, endTime = "2026-12-26T10:25:00Z"
+        )
+        val journey = DirectionsItinerary(leg.startTime!!, walk.endTime!!, legs = listOf(leg, walk))
+        val snapshot = SavedJourney(
+            journey, DirectionsLocation("Origin", 34.0, -118.0),
+            DirectionsLocation("Destination", 34.1, -118.1)
+        )
+        val clock = mutableStateOf(Instant.parse("2026-12-26T10:20:00Z"))
+        val endedLabel = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.directions_journey_ended)
+        compose.setContent {
+            MaterialTheme {
+                SavedJourneyCard(snapshot, streetUsUnits = false, clock = clock, onClick = {})
+            }
+        }
+        compose.onNodeWithText("Origin → Destination", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(endedLabel).assertDoesNotExist()
+        compose.runOnIdle { clock.value = Instant.parse("2026-12-26T10:25:00Z") }
+        compose.onNodeWithText(endedLabel).assertIsDisplayed()
+        compose.onNodeWithText("Origin → Destination", useUnmergedTree = true).assertIsDisplayed()
     }
 }

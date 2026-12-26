@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Opcje prędkości i odległości marszu/biegu/jazdy rowerem</string>
     <string name="directions_search">Szukaj połączeń</string>
     <string name="directions_no_journeys">Nie znaleziono połączeń. Spróbuj innej godziny lub zwiększ limity marszu lub jazdy rowerem.</string>
+    <string name="directions_journey_ended">Podróż zakończona</string>
     <string name="directions_walk">Marsz / Bieg</string>
     <string name="directions_cycle">Rower</string>
     <string name="directions_walk_pace">Tempo marszu: %1$d:%2$02d min/km (%3$.1f km/h)</string>

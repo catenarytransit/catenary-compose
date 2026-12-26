@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Options de vitesse et de distance à pied/en course/à vélo</string>
     <string name="directions_search">Rechercher des trajets</string>
     <string name="directions_no_journeys">Aucun trajet trouvé. Essayez une autre heure ou augmentez les limites de marche ou de vélo.</string>
+    <string name="directions_journey_ended">Voyage terminé</string>
     <string name="directions_walk">Marcher / Courir</string>
     <string name="directions_cycle">Vélo</string>
     <string name="directions_walk_pace">Allure de marche : %1$d:%2$02d min/km (%3$.1f km/h)</string>

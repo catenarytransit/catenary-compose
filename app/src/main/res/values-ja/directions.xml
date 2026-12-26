@@ -15,6 +15,7 @@
     <string name="directions_speed_options">徒歩・ランニング・自転車の速度と距離の設定</string>
     <string name="directions_search">経路を検索</string>
     <string name="directions_no_journeys">経路が見つかりませんでした。時刻を変更するか、徒歩または自転車の上限を増やしてください。</string>
+    <string name="directions_journey_ended">旅程終了</string>
     <string name="directions_walk">徒歩 / ランニング</string>
     <string name="directions_cycle">自転車</string>
     <string name="directions_walk_pace">歩行ペース：%1$d:%2$02d 分/km（%3$.1f km/h）</string>

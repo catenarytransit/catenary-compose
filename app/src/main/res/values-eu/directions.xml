@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Oinez/korrika/bizikletaz joateko abiadura eta distantzia aukerak</string>
     <string name="directions_search">Bilatu bidaiak</string>
     <string name="directions_no_journeys">Ez da bidaiarik aurkitu. Saiatu beste ordu batekin edo handitu oinez edo bizikletaz joateko mugak.</string>
+    <string name="directions_journey_ended">Bidaia amaitu da</string>
     <string name="directions_walk">Oinez / Korrika</string>
     <string name="directions_cycle">Bizikletaz</string>
     <string name="directions_walk_pace">Oinezko erritmoa: %1$d:%2$02d min/km (%3$.1f km/h)</string>

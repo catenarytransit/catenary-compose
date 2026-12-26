@@ -3,6 +3,8 @@ package com.catenarymaps.catenary
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -24,6 +26,18 @@ internal fun rememberJourneyClock(): State<Instant> = produceState(Instant.now()
         value = Instant.now()
         delay(1_000)
     }
+}
+
+/** The historical styling is shared across summary and detail timelines. */
+internal const val COMPLETED_JOURNEY_ALPHA = 0.7f
+
+@Composable
+internal fun rememberJourneyEnded(journey: DirectionsItinerary, clock: State<Instant>): Boolean {
+    val end = remember(journey) { journey.estimatedJourneyEnd() }
+    val ended by remember(end, clock) {
+        derivedStateOf { end != null && clock.value >= end }
+    }
+    return ended
 }
 
 /** Shared marker with a surface-coloured halo so it stands out from the route line. */

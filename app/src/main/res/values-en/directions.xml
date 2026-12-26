@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Walking/Running/Cycling speed &amp; distance options</string>
     <string name="directions_search">Find journeys</string>
     <string name="directions_no_journeys">No journeys found. Try another time or increase the walking or cycling limits.</string>
+    <string name="directions_journey_ended">Journey ended</string>
     <string name="directions_walk">Walk / Run</string>
     <string name="directions_cycle">Cycle</string>
     <string name="directions_walk_pace">Walking pace: %1$d:%2$02d min/km (%3$.1f km/h)</string>

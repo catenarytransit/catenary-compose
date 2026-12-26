@@ -120,4 +120,42 @@ class JourneySegmentTimingTest {
         assertEquals(0, activeJourneySegmentIndex(timings, time("2026-12-26T10:32:00Z")))
         assertEquals(1, activeJourneySegmentIndex(timings, time("2026-12-26T10:35:00Z")))
     }
+
+    @Test
+    fun completionUsesTheDestinationTimeNotTheFirstDepartureOrFinalBoarding() {
+        val walk = DirectionsLeg(
+            mode = "WALK", startTime = bus.endTime, endTime = "2026-12-26T10:25:00Z"
+        )
+        val journey = DirectionsItinerary(bus.startTime!!, walk.endTime!!, legs = listOf(bus, walk))
+        assertEquals(time("2026-12-26T10:25:00Z"), journey.estimatedJourneyEnd())
+        assertEquals(time("2026-12-26T10:25:00Z"), journey.copy(legs = listOf(walk)).estimatedJourneyEnd())
+        assertNull(journey.copy(endTime = "invalid").estimatedJourneyEnd())
+    }
+
+    @Test
+    fun liveArrivalAfterTheOriginalJourneyEndKeepsItOngoing() {
+        val delayed = bus.copy(serviceArrival = DirectionsEventTime(
+            timetabledTime = bus.endTime, estimatedTime = "2026-12-26T10:45:00Z"
+        ))
+        val journey = DirectionsItinerary(bus.startTime!!, bus.endTime!!, legs = listOf(delayed))
+        assertEquals(time("2026-12-26T10:45:00Z"), journey.estimatedJourneyEnd())
+    }
+
+    @Test
+    fun delayedFinalTransitAlsoMovesTheEstimatedEgressCompletion() {
+        val delayed = bus.copy(serviceArrival = DirectionsEventTime(
+            timetabledTime = bus.endTime, estimatedTime = "2026-12-26T10:45:00Z"
+        ))
+        val walk = DirectionsLeg(
+            mode = "WALK", startTime = bus.endTime, endTime = "2026-12-26T10:25:00Z"
+        )
+        val journey = DirectionsItinerary(bus.startTime!!, walk.endTime!!, legs = listOf(delayed, walk))
+        val expected = time("2026-12-26T10:50:00Z")
+        assertEquals(expected, journey.estimatedJourneyEnd())
+        // A response whose overall end was already moved must not double-count the delay.
+        assertEquals(expected, journey.copy(endTime = expected.toString()).estimatedJourneyEnd())
+        // If the backend also retimes the egress, do not shift it again.
+        val retimedWalk = walk.copy(startTime = "2026-12-26T10:45:00Z", endTime = expected.toString())
+        assertEquals(expected, journey.copy(endTime = expected.toString(), legs = listOf(delayed, retimedWalk)).estimatedJourneyEnd())
+    }
 }

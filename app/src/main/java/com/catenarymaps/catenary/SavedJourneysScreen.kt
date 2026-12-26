@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import io.ktor.client.HttpClient
+import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import androidx.compose.ui.res.stringResource
@@ -220,27 +221,9 @@ internal fun SavedJourneysScreen(
                             }
                         }
                         items(journeys, key = { it.journey.identity() }) { snapshot ->
-                            Card(
-                                onClick = {
-                                    selectedIdentity = snapshot.journey.identity()
-                                    planner.openSavedJourney(snapshot)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = TripPlannerColors.card,
-                                    contentColor = TripPlannerColors.content
-                                )
-                            ) {
-                                Text(
-                                    "${snapshot.origin?.name.orEmpty()} → ${snapshot.destination?.name.orEmpty()}",
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(
-                                        start = 12.dp,
-                                        end = 12.dp,
-                                        top = 12.dp
-                                    )
-                                )
-                                JourneyPreviewContent(snapshot.journey, streetUsUnits, clock = clock)
+                            SavedJourneyCard(snapshot, streetUsUnits, clock) {
+                                selectedIdentity = snapshot.journey.identity()
+                                planner.openSavedJourney(snapshot)
                             }
                         }
                     }
@@ -259,7 +242,8 @@ internal fun SavedJourneysScreen(
                     JourneySummary(
                         planner, streetUsUnits, showBack = !wide,
                         onMapAction = onShowMap, mapActionShowsList = false,
-                        onSavedChanged = { refresh++ }, client = client, onHome = onExplore
+                        onSavedChanged = { refresh++ }, client = client, onHome = onExplore,
+                        endpointFontWeight = FontWeight.Normal
                     )
                     Box(Modifier.weight(1f)) {
                         planner.selectedJourney?.let {
@@ -282,5 +266,34 @@ internal fun SavedJourneysScreen(
                 }
             }
         }
+    }
+}
+
+/** Saved-list cards use the same completion rule as the live journey detail summary. */
+@Composable
+internal fun SavedJourneyCard(
+    snapshot: SavedJourney,
+    streetUsUnits: Boolean,
+    clock: State<Instant>,
+    onClick: () -> Unit
+) {
+    val journeyEnded = rememberJourneyEnded(snapshot.journey, clock)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Card(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = TripPlannerColors.card,
+                contentColor = TripPlannerColors.content
+            )
+        ) {
+            Text(
+                "${snapshot.origin?.name.orEmpty()} → ${snapshot.destination?.name.orEmpty()}",
+                fontWeight = FontWeight.Normal,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)
+            )
+            JourneyPreviewContent(snapshot.journey, streetUsUnits, clock = clock, journeyEnded = journeyEnded)
+        }
+        if (journeyEnded) JourneyEndedText(Modifier.padding(horizontal = 12.dp))
     }
 }

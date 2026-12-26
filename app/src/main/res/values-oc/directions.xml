@@ -15,6 +15,7 @@
     <string name="directions_speed_options">Opcions de velocitat e de distància a pè/en corsa/a bicicleta</string>
     <string name="directions_search">Cercar de trajèctes</string>
     <string name="directions_no_journeys">Cap de trajècte trobat. Ensajatz una autra ora o aumentatz los limits de marcha o de bicicleta.</string>
+    <string name="directions_journey_ended">Trajècte acabat</string>
     <string name="directions_walk">Caminar / Córrer</string>
     <string name="directions_cycle">Bicicleta</string>
     <string name="directions_walk_pace">Ritme de marcha : %1$d:%2$02d min/km (%3$.1f km/h)</string>
