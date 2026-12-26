@@ -935,6 +935,9 @@ class MainActivity : ComponentActivity() {
                 // Guidance details must not overwrite the user's planner alternatives.
                 val activeJourneyPlanner: TripPlannerViewModel =
                     androidx.lifecycle.viewmodel.compose.viewModel(key = "active-journey-details")
+                // Bookmarked journeys likewise retain their own selected itinerary across screens.
+                val savedJourneyPlanner: TripPlannerViewModel =
+                    androidx.lifecycle.viewmodel.compose.viewModel(key = "saved-journey-details")
                 val plannerWasCreated = remember(tripPlanner) {
                     tripPlanner.restoreSession(
                         initialPlannerSession,
@@ -1008,6 +1011,9 @@ class MainActivity : ComponentActivity() {
                             // Ordinary configuration changes retain the ViewModel instead.
                             ArrayDeque(
                                 when {
+                                    // A bookmarked map (or its trip-info child) is restored from the store,
+                                    // independently of any persisted route-search session.
+                                    list.any { it is CatenaryStackEnum.SavedJourneyMapStack } -> list
                                     list.lastOrNull() is CatenaryStackEnum.ActiveJourneyDetailsStack ->
                                         if (ActiveJourneySession.current != null) list else list.dropLast(
                                             1
@@ -1107,15 +1113,64 @@ class MainActivity : ComponentActivity() {
                 val activeJourneyDestination =
                     catenaryStack.lastOrNull() as? CatenaryStackEnum.ActiveJourneyDetailsStack
                 val activeJourneyVisible = activeJourneyDestination != null
-                val journeyMapPlanner =
-                    if (activeJourneyVisible) activeJourneyPlanner else tripPlanner
+                val savedJourneyMapDestination =
+                    catenaryStack.lastOrNull() as? CatenaryStackEnum.SavedJourneyMapStack
+                val savedJourneyMapVisible = savedJourneyMapDestination != null
+                val standaloneJourneyVisible = activeJourneyVisible || savedJourneyMapVisible
+                val journeyMapPlanner = when {
+                    savedJourneyMapVisible -> savedJourneyPlanner
+                    activeJourneyVisible -> activeJourneyPlanner
+                    else -> tripPlanner
+                }
                 val journeyMapVisible =
-                    (directionsVisible || activeJourneyVisible) && journeyMapPlanner.usingMap
+                    (directionsVisible || standaloneJourneyVisible) && journeyMapPlanner.usingMap
                 val transferFocus = if (journeyMapVisible) journeyMapPlanner.transferFocus else null
                 val transferMapVisible = transferFocus != null
                 val closeActiveJourney: () -> Unit = {
                     if (catenaryStack.lastOrNull() is CatenaryStackEnum.ActiveJourneyDetailsStack) {
                         catenaryStack = ArrayDeque(catenaryStack.dropLast(1))
+                    }
+                }
+                val closeSavedJourneyMap: () -> Unit = {
+                    if (catenaryStack.lastOrNull() is CatenaryStackEnum.SavedJourneyMapStack) {
+                        catenaryStack = ArrayDeque(catenaryStack.dropLast(1))
+                    }
+                }
+                val closeStandaloneJourney =
+                    if (savedJourneyMapVisible) closeSavedJourneyMap else closeActiveJourney
+                // Recover the exact bookmarked itinerary after process recreation, without
+                // touching the active trip or issuing any new routing request.
+                LaunchedEffect(savedJourneyMapDestination) {
+                    val destination = savedJourneyMapDestination ?: return@LaunchedEffect
+                    if (savedJourneyPlanner.selectedJourney?.identity() != destination.journeyIdentity ||
+                        !savedJourneyPlanner.details) {
+                        val snapshot = try {
+                            withContext(Dispatchers.IO) {
+                                SavedJourneyStore(context).use { store ->
+                                    store.readForNotifier().firstOrNull {
+                                        it.journey.identity() == destination.journeyIdentity
+                                    }
+                                }
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (snapshot == null) {
+                            savedJourneyPlanner.invalidate()
+                            closeSavedJourneyMap()
+                            return@LaunchedEffect
+                        }
+                        savedJourneyPlanner.openSavedJourney(snapshot)
+                    }
+                    savedJourneyPlanner.mapMode = true
+                }
+                LaunchedEffect(savedTripsVisible) {
+                    if (savedTripsVisible) {
+                        savedJourneyPlanner.mapMode = false
+                        savedJourneyPlanner.closeTransfer()
+                        savedJourneyPlanner.detailsCollapse = 0f
                     }
                 }
                 // Rehydrate the standalone screen after process recreation. Ending tracking
@@ -2759,8 +2814,8 @@ class MainActivity : ComponentActivity() {
                             }
 
 
-                            LaunchedEffect(directionsVisible, activeJourneyVisible) {
-                                if (directionsVisible || activeJourneyVisible) {
+                            LaunchedEffect(directionsVisible, standaloneJourneyVisible, journeyMapPlanner) {
+                                if (directionsVisible || standaloneJourneyVisible) {
                                     val empty =
                                         GeoJsonData.Features(FeatureCollection(emptyList<Feature<Point, Map<String, Any>>>()))
                                     listOf(
@@ -2803,7 +2858,7 @@ class MainActivity : ComponentActivity() {
                             // --- Detour Line ---
                             LineLayer(
                                 id = "contextlinebackingdetour",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = transitShapeDetourSource.value,
                                 color = const(Color(0xFFFB9CAC)),
                                 width =
@@ -2818,7 +2873,7 @@ class MainActivity : ComponentActivity() {
                             )
                             LineLayer(
                                 id = "contextlinedetour",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = transitShapeDetourSource.value,
                                 color = get("color").cast(),
                                 width =
@@ -2836,7 +2891,7 @@ class MainActivity : ComponentActivity() {
                             // --- Main Trip Shape Line ---
                             LineLayer(
                                 id = "contextlinebacking",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = transitShapeSource.value,
                                 color =
                                     if (isDark) const(Color(0xFF111133))
@@ -2853,7 +2908,7 @@ class MainActivity : ComponentActivity() {
                             )
                             LineLayer(
                                 id = "contextline",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = transitShapeSource.value,
                                 color = get("color").cast(),
                                 width =
@@ -2870,7 +2925,7 @@ class MainActivity : ComponentActivity() {
                             // --- Shape for Stop (if needed) ---
                             LineLayer(
                                 id = "contextlinebackingforstop",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = transitShapeForStopSource.value,
                                 color =
                                     if (isDark) const(Color(0xFF111133))
@@ -2888,7 +2943,7 @@ class MainActivity : ComponentActivity() {
                             )
                             LineLayer(
                                 id = "contextlineforstop",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = transitShapeForStopSource.value,
                                 color = get("color").cast(),
                                 width =
@@ -2909,7 +2964,7 @@ class MainActivity : ComponentActivity() {
                             // Bus Stops
                             CircleLayer(
                                 id = "contextbusstops",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = stopsContextSource.value,
                                 color = const(Color.White),
                                 radius =
@@ -2950,7 +3005,7 @@ class MainActivity : ComponentActivity() {
                             )
                             SymbolLayer(
                                 id = "contextbusstops_label",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = stopsContextSource.value,
                                 textField = get("map_label").cast(),
                                 textSize =
@@ -2995,7 +3050,7 @@ class MainActivity : ComponentActivity() {
                             // Metro Stops
                             CircleLayer(
                                 id = "contextmetrostops",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = stopsContextSource.value,
                                 color = const(Color.White),
                                 radius =
@@ -3028,7 +3083,7 @@ class MainActivity : ComponentActivity() {
                             )
                             SymbolLayer(
                                 id = "contextmetrostops_label",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = stopsContextSource.value,
                                 textField = get("map_label").cast(),
                                 textSize =
@@ -3066,7 +3121,7 @@ class MainActivity : ComponentActivity() {
                             // Rail Stops
                             CircleLayer(
                                 id = "contextrailstops",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = stopsContextSource.value,
                                 color = const(Color.White),
                                 radius =
@@ -3093,7 +3148,7 @@ class MainActivity : ComponentActivity() {
                             )
                             SymbolLayer(
                                 id = "contextrailstops_label",
-                                visible = !directionsVisible && !activeJourneyVisible,
+                                visible = !directionsVisible && !standaloneJourneyVisible,
                                 source = stopsContextSource.value,
                                 textField = get("map_label").cast(),
                                 textSize =
@@ -3199,10 +3254,10 @@ class MainActivity : ComponentActivity() {
 
                             // draggable pin section
 
-                            DraggablePinLayers(pin = pin.copy(active = pin.active && !directionsVisible && !activeJourneyVisible))
+                            DraggablePinLayers(pin = pin.copy(active = pin.active && !directionsVisible && !standaloneJourneyVisible))
                             // Fixed pin tied to the active map selection; no drag hitbox.
                             SelectedLocationPinLayers(pin = selectedLocationPin)
-                            if (directionsVisible || activeJourneyVisible) {
+                            if (directionsVisible || standaloneJourneyVisible) {
                                 if (journeyMapVisible) TripPlannerMap(journeyMapPlanner, majorDotsSource, mapRevision)
                                 if (journeyMapVisible || (directionsVisible && tripPlanner.mapPicking != null)) {
                                     TripPlannerEndpoints(journeyMapPlanner)
@@ -3214,7 +3269,7 @@ class MainActivity : ComponentActivity() {
                             // and route screens.
                             CircleLayer(
                                 id = "major-livedots-context-dot",
-                                visible = journeyMapVisible || (!directionsVisible && !activeJourneyVisible),
+                                visible = journeyMapVisible || (!directionsVisible && !standaloneJourneyVisible),
                                 source = majorDotsSource.value,
                                 color = get("color").cast<ColorValue>(),
                                 radius =
@@ -3241,7 +3296,7 @@ class MainActivity : ComponentActivity() {
                             )
                             SymbolLayer(
                                 id = "major-livedots-context-label",
-                                visible = journeyMapVisible || (!directionsVisible && !activeJourneyVisible),
+                                visible = journeyMapVisible || (!directionsVisible && !standaloneJourneyVisible),
                                 source = majorDotsSource.value,
                                 textField = contextVehicleLabelExpression(layerSettings.value, usUnits),
                                 textFont = const(listOf("Arimo-SemiBold")),
@@ -3272,7 +3327,7 @@ class MainActivity : ComponentActivity() {
                         }
 
 
-                        if (!directionsVisible && !activeJourneyVisible) DraggablePinOverlay(
+                        if (!directionsVisible && !standaloneJourneyVisible) DraggablePinOverlay(
                             camera = camera,
                             mapSize = mapSize,
                             pin = pin,
@@ -3301,7 +3356,7 @@ class MainActivity : ComponentActivity() {
                                 )
 
                         if (!transferMapVisible && !savedTripsVisible && (!directionsVisible || (tripPlanner.usingMap && tripPlanner.mapPicking == null)) &&
-                            (!activeJourneyVisible || activeJourneyPlanner.usingMap)
+                            (!standaloneJourneyVisible || journeyMapPlanner.usingMap)
                         ) Surface(
                             modifier =
                                 sheetModifier
@@ -3328,7 +3383,7 @@ class MainActivity : ComponentActivity() {
                                     topEnd = 20.dp
                                 ),
                             // Color the complete drawer, including the handle and bottom inset.
-                            color = if (directionsVisible || activeJourneyVisible) TripPlannerColors.background else MaterialTheme.colorScheme.surface,
+                            color = if (directionsVisible || standaloneJourneyVisible) TripPlannerColors.background else MaterialTheme.colorScheme.surface,
                             shadowElevation = 8.dp
                         ) {
                             Column(
@@ -3523,20 +3578,22 @@ class MainActivity : ComponentActivity() {
                                         when (currentScreen) {
                                             is CatenaryStackEnum.HazardStack -> HazardDetailsScreen(currentScreen, onBack, onHome)
 
-                                            is CatenaryStackEnum.ActiveJourneyDetailsStack -> {
-                                                activeJourneyPlanner.selectedJourney?.let { journey ->
+                                            is CatenaryStackEnum.ActiveJourneyDetailsStack,
+                                            is CatenaryStackEnum.SavedJourneyMapStack -> {
+                                                journeyMapPlanner.selectedJourney?.let { journey ->
                                                     if (isLandscape) {
                                                         JourneySummary(
-                                                            planner = activeJourneyPlanner,
+                                                            planner = journeyMapPlanner,
                                                             streetUsUnits = streetUsUnits,
                                                             client = ktorHttpClient,
                                                             modifier = Modifier.fillMaxSize(),
                                                             landscapeStrip = true,
                                                             onHome = navigateHome,
-                                                            onBack = closeActiveJourney,
+                                                            onBack = closeStandaloneJourney,
+                                                            onMapAction = if (savedJourneyMapVisible) closeSavedJourneyMap else null,
                                                             detailsContent = {
                                                                 JourneyDetails(
-                                                                    activeJourneyPlanner,
+                                                                    journeyMapPlanner,
                                                                     journey,
                                                                     streetUsUnits,
                                                                     onTripInfo = openJourneyTrip
@@ -3544,7 +3601,7 @@ class MainActivity : ComponentActivity() {
                                                             }
                                                         )
                                                     } else JourneyDetails(
-                                                        planner = activeJourneyPlanner,
+                                                        planner = journeyMapPlanner,
                                                         journey = journey,
                                                         streetUsUnits = streetUsUnits,
                                                         topPadding = with(density) {
@@ -4149,7 +4206,7 @@ class MainActivity : ComponentActivity() {
                         // Map mode is opt-in for transit. Enter at half height and fit only the
                         // selected journey; background streaming and paging never move the map.
                         LaunchedEffect(
-                            activeJourneyVisible,
+                            journeyMapPlanner,
                             journeyMapVisible,
                             journeyMapPlanner.selectedJourney?.identity(),
                             transferFocus
@@ -4230,7 +4287,7 @@ class MainActivity : ComponentActivity() {
                                 client = ktorHttpClient
                             )
                         }
-                        if (!transferMapVisible && journeyMapVisible && journeyMapPlanner.mapPicking == null && !(activeJourneyVisible && isLandscape)) {
+                        if (!transferMapVisible && journeyMapVisible && journeyMapPlanner.mapPicking == null && !(standaloneJourneyVisible && isLandscape)) {
                             // Map mode needs only the summary, never the endpoint search overlay.
                             JourneySummary(
                                 client = ktorHttpClient,
@@ -4253,7 +4310,8 @@ class MainActivity : ComponentActivity() {
                                     .onSizeChanged { directionsDetailsHeight = it.height }
                                     .zIndex(6f),
                                 onHome = navigateHome,
-                                onBack = if (activeJourneyVisible) closeActiveJourney else null
+                                onBack = if (standaloneJourneyVisible) closeStandaloneJourney else null,
+                                onMapAction = if (savedJourneyMapVisible) closeSavedJourneyMap else null
                             )
                         }
 
@@ -4427,6 +4485,19 @@ class MainActivity : ComponentActivity() {
                                 streetUsUnits = streetUsUnits,
                                 wide = isWideLayout,
                                 foreground = isAppInForeground,
+                                planner = savedJourneyPlanner,
+                                onShowMap = {
+                                    savedJourneyPlanner.selectedJourney?.let { journey ->
+                                        savedJourneyPlanner.closeTransfer()
+                                        savedJourneyPlanner.detailsCollapse = 0f
+                                        savedJourneyPlanner.mapMode = true
+                                        returnToSavedTrips = true
+                                        savedTripsVisible = false
+                                        catenaryStack = ArrayDeque<CatenaryStackEnum>().apply {
+                                            addLast(CatenaryStackEnum.SavedJourneyMapStack(journey.identity()))
+                                        }
+                                    }
+                                },
                                 onExplore = navigateHome,
                                 onPlan = {
                                     savedTripsVisible = false
@@ -4520,7 +4591,7 @@ class MainActivity : ComponentActivity() {
 
                         AnimatedVisibility(
                             visible =
-                                !directionsVisible && !activeJourneyVisible && (!sheetIsExpanded ||
+                                !directionsVisible && !standaloneJourneyVisible && (!sheetIsExpanded ||
                                         isSearchFocused), // hide when sheet
                             // is
                             // fully expanded
@@ -4780,7 +4851,7 @@ class MainActivity : ComponentActivity() {
                                                         .roundToInt()
                                                 },
                                             y =
-                                                (fabYAboveSheet - with(density) { if (directionsVisible || activeJourneyVisible) 0 else 68.dp.roundToPx() })
+                                                (fabYAboveSheet - with(density) { if (directionsVisible || standaloneJourneyVisible) 0 else 68.dp.roundToPx() })
                                                     .coerceAtLeast(
                                                         directionsTopInset
                                                     )
@@ -4815,7 +4886,7 @@ class MainActivity : ComponentActivity() {
                             exit = slideOutVertically(targetOffsetY = { it })
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                if (!directionsVisible && !activeJourneyVisible) {
+                                if (!directionsVisible && !standaloneJourneyVisible) {
                                     FloatingActionButton(
                                         onClick = {
                                             tripPlanner.open(currentLocation?.let { (lat, lon) ->
@@ -4902,7 +4973,7 @@ class MainActivity : ComponentActivity() {
                         // pane,
                         // on phones it covers the full window.
                         AnimatedVisibility(
-                            visible = isSearchFocused && !directionsVisible && !activeJourneyVisible,
+                            visible = isSearchFocused && !directionsVisible && !standaloneJourneyVisible,
                             modifier =
                                 Modifier
                                     .align(Alignment.TopStart)

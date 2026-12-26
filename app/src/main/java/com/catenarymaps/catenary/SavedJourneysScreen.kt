@@ -107,14 +107,13 @@ private fun RowScope.HomeNavigationItem(
 @Composable
 internal fun SavedJourneysScreen(
     streetUsUnits: Boolean, wide: Boolean, foreground: Boolean,
+    planner: TripPlannerViewModel, onShowMap: () -> Unit,
     onExplore: () -> Unit, onPlan: () -> Unit, modifier: Modifier = Modifier, client: HttpClient,
     onTripInfo: ((CatenaryStackEnum.SingleTrip) -> Unit)? = null,
     notificationJourneyId: String? = null,
     onNotificationHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current.applicationContext
-    val planner: TripPlannerViewModel =
-        androidx.lifecycle.viewmodel.compose.viewModel(key = "saved-journey-details")
     var snapshots by remember { mutableStateOf<List<SavedJourney>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -257,7 +256,8 @@ internal fun SavedJourneysScreen(
                 .fillMaxHeight()) {
                 if (planner.details) {
                     JourneySummary(
-                        planner, streetUsUnits, showBack = !wide, showMapAction = false,
+                        planner, streetUsUnits, showBack = !wide,
+                        onMapAction = onShowMap, mapActionShowsList = false,
                         onSavedChanged = { refresh++ }, client = client, onHome = onExplore
                     )
                     Box(Modifier.weight(1f)) {

@@ -62,7 +62,9 @@ internal fun JourneySummary(
     onHome: () -> Unit,
     onBack: (() -> Unit)? = null,
     landscapeStrip: Boolean = false,
-    detailsContent: (@Composable () -> Unit)? = null
+    detailsContent: (@Composable () -> Unit)? = null,
+    onMapAction: (() -> Unit)? = null,
+    mapActionShowsList: Boolean = planner.usingMap
 ) {
     val journey = planner.selectedJourney ?: return
     val visibleJourney = rememberLiveJourney(journey)
@@ -206,12 +208,13 @@ internal fun JourneySummary(
                     )
                 }
             }
-            if (showMapAction && !planner.streetOnly) SummaryAction(onClick = {
-                planner.mapMode = !planner.usingMap
+            if (showMapAction && (onMapAction != null || !planner.streetOnly)) SummaryAction(onClick = {
+                if (onMapAction != null) onMapAction()
+                else planner.mapMode = !planner.usingMap
             }) {
                 Icon(
-                    if (planner.usingMap) Icons.AutoMirrored.Filled.List else Icons.Default.Map,
-                    stringResource(if (planner.usingMap) R.string.directions_list_view else R.string.directions_map_view)
+                    if (mapActionShowsList) Icons.AutoMirrored.Filled.List else Icons.Default.Map,
+                    stringResource(if (mapActionShowsList) R.string.directions_list_view else R.string.directions_map_view)
                 )
             }
         }

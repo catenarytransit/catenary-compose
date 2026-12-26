@@ -24,6 +24,10 @@ sealed interface CatenaryStackEnum {
     @Serializable
     data class ActiveJourneyDetailsStack(val journeyIdentity: String) : CatenaryStackEnum
 
+    /** Map of a bookmarked itinerary, independent of active guidance and planner results. */
+    @Serializable
+    data class SavedJourneyMapStack(val journeyIdentity: String) : CatenaryStackEnum
+
     @Serializable
     data class SingleTrip(
         val chateau_id: String,
