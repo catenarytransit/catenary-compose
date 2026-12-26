@@ -187,6 +187,7 @@ internal fun SavedJourneysScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(20.dp)
                 )
+                val clock = rememberJourneyClock()
                 LazyColumn(
                     Modifier.weight(1f),
                     contentPadding = PaddingValues(20.dp),
@@ -239,7 +240,7 @@ internal fun SavedJourneysScreen(
                                         top = 12.dp
                                     )
                                 )
-                                JourneyPreviewContent(snapshot.journey, streetUsUnits)
+                                JourneyPreviewContent(snapshot.journey, streetUsUnits, clock = clock)
                             }
                         }
                     }

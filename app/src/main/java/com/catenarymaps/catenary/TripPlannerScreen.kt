@@ -154,6 +154,7 @@ internal fun JourneyDetails(
 ) {
     key(journey.identity()) {
         val liveJourney = rememberLiveJourney(journey)
+        val clock = rememberJourneyClock()
         val initialDetails = remember { journey.detailLegs() to journey.detailLegGroups() }
         // Publish the new leg list and its transfer groups together; never clear the list on a live update.
         val (detailLegs, transferGroups) = rememberRetainedBackgroundValue(
@@ -202,6 +203,7 @@ internal fun JourneyDetails(
                     leg,
                     streetUsUnits,
                     onTripInfo,
+                    clock = clock,
                     transfer = transfer,
                     onOpenTransfer = { transfer?.let(planner::openTransfer) }
                 )
@@ -218,6 +220,7 @@ private fun ConnectionResults(
     onSelectJourney: (DirectionsItinerary) -> Unit
 ) {
     val journeys = planner.itineraries
+    val clock = rememberJourneyClock()
     val dateFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
         .withLocale(LocalConfiguration.current.locales[0])
     LaunchedEffect(planner.searched) {
@@ -328,6 +331,7 @@ private fun ConnectionResults(
                 }
                 JourneyPreview(
                     journey, streetUsUnits, onClick = { onSelectJourney(journey) },
+                    clock = clock,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
@@ -1362,6 +1366,7 @@ private fun JourneyPreview(
     journey: DirectionsItinerary,
     streetUsUnits: Boolean,
     onClick: (() -> Unit)?,
+    clock: State<Instant>,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -1382,14 +1387,23 @@ private fun JourneyPreview(
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        JourneyPreviewContent(journey, streetUsUnits)
+        JourneyPreviewContent(journey, streetUsUnits, clock = clock, dimDepartedText = true)
     }
 }
 
 @Composable
 internal fun JourneyPreviewContent(
-    journey: DirectionsItinerary, streetUsUnits: Boolean, stableIdentity: String = journey.identity()
+    journey: DirectionsItinerary,
+    streetUsUnits: Boolean,
+    stableIdentity: String = journey.identity(),
+    clock: State<Instant> = rememberJourneyClock(),
+    dimDepartedText: Boolean = false
 ) {
+    val firstDeparture = remember(journey) { journey.firstTransitDeparture() }
+    val departed by remember(firstDeparture, clock, dimDepartedText) {
+        derivedStateOf { dimDepartedText && firstDeparture.hasDepartedAt(clock.value) }
+    }
+    val textAlpha = if (departed) 0.7f else 1f
     val preview = rememberRetainedBackgroundValue(stableIdentity, journey, null as Pair<List<DirectionsLeg>, PreviewTimeGroups>?) {
         it.previewLegs() to it.previewTimeGroups()
     }
@@ -1402,7 +1416,7 @@ internal fun JourneyPreviewContent(
         Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        PreviewTimeRow(times, directionsDuration(journey.seconds))
+        PreviewTimeRow(times, directionsDuration(journey.seconds), Modifier.alpha(textAlpha))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Keep icons and their labels in the same segment column even on long journeys.
             val timelineWidth = maxOf(maxWidth, timelineSegmentMinimums(visible).sum().dp)
@@ -1410,9 +1424,10 @@ internal fun JourneyPreviewContent(
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 Row(Modifier.width(timelineWidth)) {
                     visible.forEachIndexed { index, leg ->
+                        val surface = TripPlannerColors.card
                         val rawColor = legColor(leg)
                         val color = if (leg.street) TripPlannerColors.secondaryContent
-                        else if (kotlin.math.abs(rawColor.luminance() - TripPlannerColors.card.luminance()) < 0.15f)
+                        else if (kotlin.math.abs(rawColor.luminance() - surface.luminance()) < 0.15f)
                             TripPlannerColors.content else rawColor
                         Column(Modifier
                             .weight(weights[index])
@@ -1427,38 +1442,19 @@ internal fun JourneyPreviewContent(
                                 val trailingStreet =
                                     leg.street && index == visible.lastIndex && index > 0
                                 if (!trailingStreet) LegModeIcon(leg, preview = true)
-                                Canvas(Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()) {
-                                    if (leg.street) {
+                                val railModifier = Modifier.weight(1f).fillMaxHeight()
+                                if (leg.street) {
+                                    Canvas(railModifier) {
                                         val radius = 1.dp.toPx()
                                         val spacing = 6.dp.toPx()
                                         var x = radius
                                         while (x + radius <= size.width) {
-                                            drawCircle(
-                                                color,
-                                                radius,
-                                                androidx.compose.ui.geometry.Offset(
-                                                    x,
-                                                    size.height / 2
-                                                )
-                                            )
+                                            drawCircle(color, radius, Offset(x, size.height / 2))
                                             x += spacing
                                         }
-                                    } else {
-                                        drawLine(
-                                            color,
-                                            androidx.compose.ui.geometry.Offset(
-                                                0f,
-                                                size.height / 2
-                                            ),
-                                            androidx.compose.ui.geometry.Offset(
-                                                size.width,
-                                                size.height / 2
-                                            ),
-                                            strokeWidth = 2.dp.toPx()
-                                        )
                                     }
+                                } else {
+                                    JourneySegmentProgress(leg, color, surface, clock, railModifier)
                                 }
                                 if (trailingStreet) LegModeIcon(leg, preview = true)
                             }
@@ -1466,13 +1462,14 @@ internal fun JourneyPreviewContent(
                                 val minutes = (leg.seconds / 60).roundToInt().coerceAtLeast(0)
                                 Text(
                                     "$minutes'", fontSize = 10.sp,
-                                    modifier = Modifier.padding(top = 2.dp, end = 4.dp),
+                                    modifier = Modifier.alpha(textAlpha).padding(top = 2.dp, end = 4.dp),
                                     maxLines = 1, softWrap = false, overflow = TextOverflow.Clip
                                 )
                             } else {
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
+                                        .alpha(textAlpha)
                                         .padding(top = 2.dp, end = 4.dp)
                                 ) { JourneyPreviewLegBadge(leg) }
                             }
@@ -1485,7 +1482,7 @@ internal fun JourneyPreviewContent(
 }
 
 @Composable
-private fun PreviewTimeRow(times: PreviewTimeGroups, duration: String) {
+private fun PreviewTimeRow(times: PreviewTimeGroups, duration: String, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = LocalTextStyle.current
@@ -1505,7 +1502,7 @@ private fun PreviewTimeRow(times: PreviewTimeGroups, duration: String) {
     val durationWidth =
         measurer.measure(duration, style.copy(fontSize = 14.sp), maxLines = 1).size.width
     val requiredWidth = with(density) { (sides * 2 + durationWidth).toDp() } + 16.dp
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         // Scroll only when narrow screens or large fonts cannot fit all times on one row.
         val width = maxOf(maxWidth, requiredWidth)
         Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -1654,6 +1651,7 @@ internal fun JourneyLegDetails(
     leg: DirectionsLeg,
     streetUsUnits: Boolean,
     onTripInfo: ((CatenaryStackEnum.SingleTrip) -> Unit)?,
+    clock: State<Instant> = rememberJourneyClock(),
     transfer: JourneyTransferFocus? = null,
     onOpenTransfer: () -> Unit = {}
 ) {
@@ -1794,19 +1792,27 @@ internal fun JourneyLegDetails(
                 ConnectionRow(rail) {
                     val linkColor =
                         if (surface.luminance() < 0.5f) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
-                    TextButton(
-                        onClick = { tripInfo?.let { onTripInfo?.invoke(it) } },
-                        enabled = tripInfo != null && onTripInfo != null,
-                        modifier = Modifier.height(32.dp),
-                        contentPadding = PaddingValues(0.dp),
-                        colors = ButtonDefaults.textButtonColors(contentColor = linkColor)
-                    ) {
-                        Text(stringResource(R.string.directions_trip_info))
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
+                    Column(Modifier.weight(1f)) {
+                        TextButton(
+                            onClick = { tripInfo?.let { onTripInfo?.invoke(it) } },
+                            enabled = tripInfo != null && onTripInfo != null,
+                            modifier = Modifier.height(32.dp),
+                            contentPadding = PaddingValues(0.dp),
+                            colors = ButtonDefaults.textButtonColors(contentColor = linkColor)
+                        ) {
+                            Text(stringResource(R.string.directions_trip_info))
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        if (remember(leg) { leg.journeySegmentTiming() } != null) {
+                            JourneySegmentProgress(
+                                leg, rail, surface, clock,
+                                Modifier.fillMaxWidth().height(16.dp)
+                            )
+                        }
                     }
                 }
                 ConnectionRow(rail) {
