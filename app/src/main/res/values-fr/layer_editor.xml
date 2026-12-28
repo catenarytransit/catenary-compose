@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Modifier</string>
+    <string name="layer_edit_routes">Paramètres des lignes</string>
+    <string name="layer_edit_stops">Paramètres des arrêts</string>
+    <string name="layer_editor_back">Retour aux couches</string>
+    <string name="layer_show_route_labels">Afficher les libellés des lignes</string>
+    <string name="layer_show_stop_names">Afficher les noms des arrêts</string>
+    <string name="layer_routes_min_zoom">Zoom minimal des tracés : %1$.1f</string>
+    <string name="layer_reset_zoom">Réinitialiser</string>
+    <string name="layer_current_map_zoom">Zoom actuel de la carte : %1$.1f</string>
+</resources>

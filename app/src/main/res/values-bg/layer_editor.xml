@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Редактиране</string>
+    <string name="layer_edit_routes">Настройки на маршрутите</string>
+    <string name="layer_edit_stops">Настройки на спирките</string>
+    <string name="layer_editor_back">Назад към слоевете</string>
+    <string name="layer_show_route_labels">Показване на означенията на маршрутите</string>
+    <string name="layer_show_stop_names">Показване на имената на спирките</string>
+    <string name="layer_routes_min_zoom">Мин. мащаб за маршрутите: %1$.1f</string>
+    <string name="layer_reset_zoom">Нулиране</string>
+    <string name="layer_current_map_zoom">Текущ мащаб на картата: %1$.1f</string>
+</resources>

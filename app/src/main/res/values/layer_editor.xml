@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Edit</string>
+    <string name="layer_edit_routes">Edit route settings</string>
+    <string name="layer_edit_stops">Edit stop settings</string>
+    <string name="layer_editor_back">Back to layers</string>
+    <string name="layer_show_route_labels">Show route labels</string>
+    <string name="layer_show_stop_names">Show stop names</string>
+    <string name="layer_routes_min_zoom">Route shapes min zoom: %1$.1f</string>
+    <string name="layer_reset_zoom">Reset</string>
+    <string name="layer_current_map_zoom">Current map zoom: %1$.1f</string>
+</resources>

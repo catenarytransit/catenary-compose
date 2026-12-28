@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Modificar</string>
+    <string name="layer_edit_routes">Paramètres dels itineraris</string>
+    <string name="layer_edit_stops">Paramètres de las arrestadas</string>
+    <string name="layer_editor_back">Tornar als calques</string>
+    <string name="layer_show_route_labels">Afichar las etiquetas dels itineraris</string>
+    <string name="layer_show_stop_names">Afichar los noms de las arrestadas</string>
+    <string name="layer_routes_min_zoom">Zoom minimal dels itineraris : %1$.1f</string>
+    <string name="layer_reset_zoom">Reïnicializar</string>
+    <string name="layer_current_map_zoom">Zoom actual de la mapa : %1$.1f</string>
+</resources>

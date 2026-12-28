@@ -272,7 +272,7 @@ fun AddStops(
         minZoom = 14.7f,
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
-        visible = (layerSettings.bus as LayerCategorySettings).labelstops
+        visible = (layerSettings.bus as LayerCategorySettings).stopLabelsVisible
     )
 
     /* ============================================================
@@ -324,7 +324,7 @@ fun AddStops(
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
         filter = isCoachStop,
-        visible = layerSettings.coach.labelstops
+        visible = layerSettings.coach.stopLabelsVisible
     )
 
     /* ============================================================
@@ -379,7 +379,7 @@ fun AddStops(
         minZoom = 9f,
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
-        visible = (layerSettings.other as LayerCategorySettings).labelstops
+        visible = (layerSettings.other as LayerCategorySettings).stopLabelsVisible
     )
 
     /* ============================================================
@@ -480,7 +480,7 @@ fun AddStops(
         filter = isMetro,
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
-        visible = (layerSettings.localrail as LayerCategorySettings).labelstops
+        visible = (layerSettings.localrail as LayerCategorySettings).stopLabelsVisible
     )
 
     CircleLayer(
@@ -550,7 +550,7 @@ fun AddStops(
             ),
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
-        visible = (layerSettings.localrail as LayerCategorySettings).labelstops
+        visible = (layerSettings.localrail as LayerCategorySettings).stopLabelsVisible
     )
 
     /* ============================================================
@@ -641,7 +641,7 @@ fun AddStops(
         filter = isTram,
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
-        visible = (layerSettings.localrail as LayerCategorySettings).labelstops
+        visible = (layerSettings.localrail as LayerCategorySettings).stopLabelsVisible
     )
 
     CircleLayer(
@@ -724,7 +724,7 @@ fun AddStops(
             ),
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
-        visible = (layerSettings.localrail as LayerCategorySettings).labelstops
+        visible = (layerSettings.localrail as LayerCategorySettings).stopLabelsVisible
     )
 
     /* ============================================================
@@ -814,7 +814,7 @@ fun AddStops(
         textJustify = const(TextJustify.Left),
         textAnchor = const(SymbolAnchor.Left),
         filter = all(isIntercity, has("osm_station_id").not()),
-        visible = (layerSettings.intercityrail as LayerCategorySettings).labelstops
+        visible = (layerSettings.intercityrail as LayerCategorySettings).stopLabelsVisible
     )
 
     for (i in 6 downTo 1) {
@@ -883,7 +883,7 @@ fun AddStops(
                 ),
             textJustify = const(TextJustify.Left),
             textAnchor = const(SymbolAnchor.Left),
-            visible = (layerSettings.intercityrail as LayerCategorySettings).labelstops
+            visible = (layerSettings.intercityrail as LayerCategorySettings).stopLabelsVisible
         )
     }
 

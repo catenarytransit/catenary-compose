@@ -2,7 +2,6 @@ package com.catenarymaps.catenary
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
@@ -43,7 +42,11 @@ fun LayerToggleButton(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding()
+        modifier = Modifier.toggleable(
+            value = isActive,
+            role = Role.Checkbox,
+            onValueChange = { onToggle() }
+        )
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -59,7 +62,6 @@ fun LayerToggleButton(
                     // --- CHANGE 2: Removed active state from background ---
                     MaterialTheme.colorScheme.surfaceVariant
                 )
-                .clickable { onToggle() }
                 .padding(padding) // This is the inner padding for the icon
         ) {
             icon()

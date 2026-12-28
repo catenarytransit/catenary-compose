@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">编辑</string>
+    <string name="layer_edit_routes">编辑线路设置</string>
+    <string name="layer_edit_stops">编辑站点设置</string>
+    <string name="layer_editor_back">返回图层</string>
+    <string name="layer_show_route_labels">显示线路标签</string>
+    <string name="layer_show_stop_names">显示站点名称</string>
+    <string name="layer_routes_min_zoom">线路显示的最小缩放级别：%1$.1f</string>
+    <string name="layer_reset_zoom">重置</string>
+    <string name="layer_current_map_zoom">当前地图缩放级别：%1$.1f</string>
+</resources>

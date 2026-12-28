@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Editar</string>
+    <string name="layer_edit_routes">Editar os axustes das rutas</string>
+    <string name="layer_edit_stops">Editar os axustes das paradas</string>
+    <string name="layer_editor_back">Volver ás capas</string>
+    <string name="layer_show_route_labels">Mostrar etiquetas das rutas</string>
+    <string name="layer_show_stop_names">Mostrar nomes das paradas</string>
+    <string name="layer_routes_min_zoom">Zoom mínimo das rutas: %1$.1f</string>
+    <string name="layer_reset_zoom">Restablecer</string>
+    <string name="layer_current_map_zoom">Zoom actual do mapa: %1$.1f</string>
+</resources>

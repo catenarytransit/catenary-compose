@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Modifica</string>
+    <string name="layer_edit_routes">Impostazioni delle linee</string>
+    <string name="layer_edit_stops">Impostazioni delle fermate</string>
+    <string name="layer_editor_back">Torna ai livelli</string>
+    <string name="layer_show_route_labels">Mostra le etichette delle linee</string>
+    <string name="layer_show_stop_names">Mostra i nomi delle fermate</string>
+    <string name="layer_routes_min_zoom">Zoom minimo delle linee: %1$.1f</string>
+    <string name="layer_reset_zoom">Ripristina</string>
+    <string name="layer_current_map_zoom">Zoom attuale della mappa: %1$.1f</string>
+</resources>

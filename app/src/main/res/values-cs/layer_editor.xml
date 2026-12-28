@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Upravit</string>
+    <string name="layer_edit_routes">Nastavení tras</string>
+    <string name="layer_edit_stops">Nastavení zastávek</string>
+    <string name="layer_editor_back">Zpět k vrstvám</string>
+    <string name="layer_show_route_labels">Zobrazit popisky tras</string>
+    <string name="layer_show_stop_names">Zobrazit názvy zastávek</string>
+    <string name="layer_routes_min_zoom">Min. přiblížení tras: %1$.1f</string>
+    <string name="layer_reset_zoom">Obnovit</string>
+    <string name="layer_current_map_zoom">Aktuální přiblížení mapy: %1$.1f</string>
+</resources>

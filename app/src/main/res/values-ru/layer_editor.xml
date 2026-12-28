@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Изменить</string>
+    <string name="layer_edit_routes">Настройки маршрутов</string>
+    <string name="layer_edit_stops">Настройки остановок</string>
+    <string name="layer_editor_back">Назад к слоям</string>
+    <string name="layer_show_route_labels">Показывать обозначения маршрутов</string>
+    <string name="layer_show_stop_names">Показывать названия остановок</string>
+    <string name="layer_routes_min_zoom">Мин. масштаб для маршрутов: %1$.1f</string>
+    <string name="layer_reset_zoom">Сбросить</string>
+    <string name="layer_current_map_zoom">Текущий масштаб карты: %1$.1f</string>
+</resources>
