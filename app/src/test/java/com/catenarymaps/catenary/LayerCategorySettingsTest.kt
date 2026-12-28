@@ -69,6 +69,14 @@ class LayerCategorySettingsTest {
     }
 
     @Test
+    fun busRouteLabelsAppearAtZoomThirteenOrTheHigherShapeThreshold() {
+        assertEquals(13f, LayerCategorySettings().effectiveBusLabelsMinZoom(), 0f)
+        assertEquals(13f, LayerCategorySettings(routesMinZoom = 8f).effectiveBusLabelsMinZoom(), 0f)
+        assertEquals(13f, LayerCategorySettings(routesMinZoom = 12.5f).effectiveBusLabelsMinZoom(), 0f)
+        assertEquals(14.5f, LayerCategorySettings(routesMinZoom = 14.5f).effectiveBusLabelsMinZoom(), 0f)
+    }
+
+    @Test
     fun savedZoomIsClampedToSupportedRangeAndHalfSteps() {
         assertEquals(8f, LayerCategorySettings(routesMinZoom = 6f).effectiveRoutesMinZoom("bus"), 0f)
         assertEquals(3f, LayerCategorySettings(routesMinZoom = -1f).effectiveRoutesMinZoom("other"), 0f)

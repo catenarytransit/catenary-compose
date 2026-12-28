@@ -20,3 +20,7 @@ internal fun LayerCategorySettings.effectiveRoutesMinZoom(category: String): Flo
     return (zoom.coerceIn(minimumRoutesZoom(category), MAX_ROUTE_SHAPES_ZOOM) * 2)
         .roundToInt() / 2f
 }
+
+/** Bus labels must not clutter the map or appear before their route shapes. */
+internal fun LayerCategorySettings.effectiveBusLabelsMinZoom(): Float =
+    maxOf(13f, effectiveRoutesMinZoom("bus"))

@@ -154,7 +154,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
         textHaloColor = colorBusLine,
         textHaloWidth = const(2.dp),
         textHaloBlur = const(0.dp),
-        minZoom = bus.effectiveRoutesMinZoom("bus"),
+        minZoom = bus.effectiveBusLabelsMinZoom(),
         visible = bus.routeLabelsVisible
     )
 
