@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Редагувати</string>
+    <string name="layer_edit_routes">Налаштування маршрутів</string>
+    <string name="layer_edit_stops">Налаштування зупинок</string>
+    <string name="layer_editor_back">Назад до шарів</string>
+    <string name="layer_show_route_labels">Показувати позначення маршрутів</string>
+    <string name="layer_show_stop_names">Показувати назви зупинок</string>
+    <string name="layer_routes_min_zoom">Мін. масштаб для маршрутів: %1$.1f</string>
+    <string name="layer_reset_zoom">Скинути</string>
+    <string name="layer_current_map_zoom">Поточний масштаб мапи: %1$.1f</string>
+</resources>

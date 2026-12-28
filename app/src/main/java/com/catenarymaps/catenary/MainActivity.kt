@@ -65,8 +65,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.*
@@ -79,7 +77,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -91,7 +88,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -449,10 +445,8 @@ data class AllLayerSettings(
     var coach: LayerCategorySettings =
         LayerCategorySettings(
             visiblerealtimedots = false,
-            labelshapes = false,
             stops = false,
-            shapes = false,
-            labelstops = false
+            shapes = false
         ),
     var localrail: LayerCategorySettings = LayerCategorySettings(),
     var intercityrail: LayerCategorySettings =
@@ -521,8 +515,14 @@ data class LayerCategorySettings(
     var shapes: Boolean = true,
     var labelstops: Boolean = true,
     var labelrealtimedots: LabelSettings = LabelSettings(),
-    var labeltrajectories: Boolean = false
-)
+    var labeltrajectories: Boolean = false,
+    // Null means use the category default, including for settings saved by older versions.
+    var routesMinZoom: Float? = null
+) {
+    // The label fields are persistent preferences, not independent visibility switches.
+    val routeLabelsVisible: Boolean get() = shapes && labelshapes
+    val stopLabelsVisible: Boolean get() = stops && labelstops
+}
 
 @Serializable
 // Extra "more" settings
@@ -2212,18 +2212,18 @@ class MainActivity : ComponentActivity() {
                                 val visible = layerSettings.value
                                 val shapeLayers = buildSet {
                                     if (visible.bus.shapes) add(LayersPerCategory.Bus.Shapes)
-                                    if (visible.bus.labelshapes) add(LayersPerCategory.Bus.LabelShapes)
+                                    if (visible.bus.routeLabelsVisible) add(LayersPerCategory.Bus.LabelShapes)
                                     if (visible.coach.shapes) add(LayersPerCategory.Coach.Shapes)
-                                    if (visible.coach.labelshapes) add(LayersPerCategory.Coach.LabelShapes)
+                                    if (visible.coach.routeLabelsVisible) add(LayersPerCategory.Coach.LabelShapes)
                                     if (visible.other.shapes) add(LayersPerCategory.Other.Shapes)
-                                    if (visible.other.labelshapes) add(LayersPerCategory.Other.LabelShapes)
+                                    if (visible.other.routeLabelsVisible) add(LayersPerCategory.Other.LabelShapes)
                                     if (visible.other.shapes) add(LayersPerCategory.Other.FerryShapes)
                                     if (visible.intercityrail.shapes) add(LayersPerCategory.IntercityRail.Shapes)
-                                    if (visible.intercityrail.labelshapes) add(LayersPerCategory.IntercityRail.LabelShapes)
+                                    if (visible.intercityrail.routeLabelsVisible) add(LayersPerCategory.IntercityRail.LabelShapes)
                                     if (visible.localrail.shapes) add(LayersPerCategory.Metro.Shapes)
-                                    if (visible.localrail.labelshapes) add(LayersPerCategory.Metro.LabelShapes)
+                                    if (visible.localrail.routeLabelsVisible) add(LayersPerCategory.Metro.LabelShapes)
                                     if (visible.localrail.shapes) add(LayersPerCategory.Tram.Shapes)
-                                    if (visible.localrail.labelshapes) add(LayersPerCategory.Tram.LabelShapes)
+                                    if (visible.localrail.routeLabelsVisible) add(LayersPerCategory.Tram.LabelShapes)
                                 }
                                 val routeHits = renderedRoutes(
                                     if (shapeLayers.isEmpty()) emptyList()
@@ -5290,15 +5290,14 @@ class MainActivity : ComponentActivity() {
                             var selectedTab by remember {
                                 mutableStateOf("intercityrail")
                             }
-                            val tabs =
-                                listOf(
-                                    "intercityrail",
-                                    "localrail",
-                                    "bus",
-                                    "coach",
-                                    "other",
-                                    "more"
-                                )
+                            var editMenu by remember { mutableStateOf<LayerEditMenu?>(null) }
+                            LaunchedEffect(showLayersPanel) {
+                                if (!showLayersPanel) editMenu = null
+                            }
+                            androidx.activity.compose.BackHandler(enabled = showLayersPanel) {
+                                if (editMenu != null) editMenu = null
+                                else showLayersPanel = false
+                            }
 
                             Surface(
                                 modifier =
@@ -5333,21 +5332,15 @@ class MainActivity : ComponentActivity() {
                                             Arrangement
                                                 .SpaceBetween
                                     ) {
-                                        Text(
-                                            stringResource(
-                                                id =
-                                                    R.string
-                                                        .layers
-                                            ),
-                                            style =
-                                                MaterialTheme
-                                                    .typography
-                                                    .headlineSmall
+                                        LayerSettingsTitle(
+                                            editMenu = editMenu,
+                                            onBack = { editMenu = null },
+                                            modifier = Modifier.weight(1f)
                                         )
                                         IconButton(
                                             onClick = {
-                                                showLayersPanel =
-                                                    false
+                                                editMenu = null
+                                                showLayersPanel = false
                                             }
                                         ) {
                                             Icon(
@@ -5364,87 +5357,32 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
 
-                                    // Tab Row
-                                    TabRow(
-                                        selectedTabIndex =
-                                            tabs.indexOf(
-                                                selectedTab
-                                            )
-                                    ) {
-                                        tabs.forEachIndexed { index,
-                                                              title ->
-                                            val textResId =
-                                                when (title
-                                                ) {
-                                                    "intercityrail" ->
-                                                        R.string
-                                                            .heading_intercity_rail
+                                    if (editMenu == null) {
+                                        LayerCategoryTabs(
+                                            selected = selectedTab,
+                                            onSelect = { selectedTab = it }
+                                        )
+                                        Spacer(Modifier.height(16.dp))
+                                    }
 
-                                                    "localrail" ->
-                                                        R.string
-                                                            .heading_local_rail
-
-                                                    "bus" ->
-                                                        R.string
-                                                            .heading_bus
-
-                                                    "coach" ->
-                                                        R.string
-                                                            .heading_coach
-
-                                                    "other" ->
-                                                        R.string
-                                                            .heading_other
-
-                                                    "more" ->
-                                                        R.string
-                                                            .heading_more
-
-                                                    else ->
-                                                        R.string
-                                                            .app_name // Fallback, though
-                                                    // should
-                                                    // not
-                                                    // happen
-                                                }
-                                            Tab(
-                                                selected =
-                                                    selectedTab ==
-                                                            title,
-                                                onClick = {
-                                                    selectedTab =
-                                                        title
-                                                },
-                                                text = {
-                                                    Text(
-                                                        text =
-                                                            stringResource(
-                                                                textResId
-                                                            ),
-                                                        style =
-                                                            MaterialTheme
-                                                                .typography
-                                                                .bodySmall,
-                                                        maxLines =
-                                                            1,
-                                                        overflow =
-                                                            TextOverflow
-                                                                .Ellipsis
-                                                    )
+                                    val currentEditMenu = editMenu
+                                    if (currentEditMenu != null) {
+                                        layerSettings.value.category(selectedTab)?.let { settings ->
+                                            LayerCategoryEditor(
+                                                menu = currentEditMenu,
+                                                category = selectedTab,
+                                                settings = settings,
+                                                currentZoom = { camera.position.zoom },
+                                                onUpdate = { transform ->
+                                                    layerSettings.value = layerSettings.value
+                                                        .updateCategory(selectedTab, transform)
                                                 }
                                             )
                                         }
                                     }
 
-                                    Spacer(
-                                        modifier =
-                                            Modifier.height(
-                                                16.dp
-                                            )
-                                    )
-
                                     // Content for Vehicle Tabs
-                                    if (selectedTab in
+                                    if (currentEditMenu == null && selectedTab in
                                         listOf(
                                             "intercityrail",
                                             "localrail",
@@ -5460,253 +5398,14 @@ class MainActivity : ComponentActivity() {
                                                 )
                                         currentSettings?.let { settings ->
 
-                                            // Row 1: Shapes,
-                                            // Labels, Stops,
-                                            // Stop Labels
-                                            Row(
-                                                modifier =
-                                                    Modifier.fillMaxWidth(),
-                                                horizontalArrangement =
-                                                    Arrangement
-                                                        .SpaceEvenly
-                                            ) {
-                                                LayerToggleButton(
-                                                    name =
-                                                        stringResource(
-                                                            R.string.layer_shapes
-                                                        ),
-                                                    padding =
-                                                        0.dp,
-                                                    icon = {
-                                                        Image(
-                                                            painter =
-                                                                painterResource(
-                                                                    id =
-                                                                        R.drawable
-                                                                            .routesicon
-                                                                ),
-                                                            contentDescription =
-                                                                stringResource(
-                                                                    R.string.layer_shapes
-                                                                ),
-                                                            modifier =
-                                                                Modifier.height(
-                                                                    48.dp
-                                                                ),
-                                                            contentScale =
-                                                                ContentScale
-                                                                    .Fit
-                                                        )
-                                                    },
-                                                    isActive =
-                                                        settings.shapes,
-                                                    onToggle = {
-                                                        layerSettings
-                                                            .value =
-                                                            layerSettings
-                                                                .value
-                                                                .updateCategory(
-                                                                    selectedTab
-                                                                ) { cat
-                                                                    ->
-                                                                    cat.copy(
-                                                                        shapes =
-                                                                            !cat.shapes
-                                                                    )
-                                                                }
-                                                    }
-                                                )
-                                                LayerToggleButton(
-                                                    name =
-                                                        stringResource(
-                                                            R.string.layer_shape_labels
-                                                        ),
-                                                    padding =
-                                                        0.dp,
-                                                    icon = {
-                                                        Image(
-                                                            painter =
-                                                                painterResource(
-                                                                    id =
-                                                                        R.drawable
-                                                                            .labelsicon
-                                                                ),
-                                                            contentDescription =
-                                                                stringResource(
-                                                                    R.string.layer_shape_labels
-                                                                ),
-                                                            modifier =
-                                                                Modifier.height(
-                                                                    48.dp
-                                                                ),
-                                                            contentScale =
-                                                                ContentScale
-                                                                    .Fit
-                                                        )
-                                                    }, // Placeholder
-                                                    isActive =
-                                                        settings.labelshapes,
-                                                    onToggle = {
-                                                        layerSettings
-                                                            .value =
-                                                            layerSettings
-                                                                .value
-                                                                .updateCategory(
-                                                                    selectedTab
-                                                                ) { cat
-                                                                    ->
-                                                                    cat.copy(
-                                                                        labelshapes =
-                                                                            !cat.labelshapes
-                                                                    )
-                                                                }
-                                                    }
-                                                )
-                                                LayerToggleButton(
-                                                    name =
-                                                        stringResource(
-                                                            R.string.layer_stops
-                                                        ),
-                                                    padding =
-                                                        0.dp,
-                                                    icon = {
-                                                        Image(
-                                                            painter =
-                                                                painterResource(
-                                                                    id =
-                                                                        R.drawable
-                                                                            .stopsicon
-                                                                ),
-                                                            contentDescription =
-                                                                stringResource(
-                                                                    R.string.layer_stops
-                                                                ),
-                                                            modifier =
-                                                                Modifier.height(
-                                                                    48.dp
-                                                                ),
-                                                            contentScale =
-                                                                ContentScale
-                                                                    .Fit
-                                                        )
-                                                    },
-                                                    isActive =
-                                                        settings.stops,
-                                                    onToggle = {
-                                                        layerSettings
-                                                            .value =
-                                                            layerSettings
-                                                                .value
-                                                                .updateCategory(
-                                                                    selectedTab
-                                                                ) { cat
-                                                                    ->
-                                                                    cat.copy(
-                                                                        stops =
-                                                                            !cat.stops
-                                                                    )
-                                                                }
-                                                    }
-                                                )
-                                                LayerToggleButton(
-                                                    name =
-                                                        stringResource(
-                                                            R.string.layer_stop_labels
-                                                        ),
-                                                    padding =
-                                                        0.dp,
-                                                    icon = {
-                                                        Image(
-                                                            painter =
-                                                                painterResource(
-                                                                    id =
-                                                                        if (isDark
-                                                                        )
-                                                                            R.drawable
-                                                                                .dark_stop_name
-                                                                        else
-                                                                            R.drawable
-                                                                                .light_stop_name
-                                                                ),
-                                                            contentDescription =
-                                                                stringResource(
-                                                                    R.string.layer_stop_labels
-                                                                ),
-                                                            modifier =
-                                                                Modifier.height(
-                                                                    48.dp
-                                                                ),
-                                                            contentScale =
-                                                                ContentScale
-                                                                    .Fit
-                                                        )
-                                                    },
-                                                    isActive =
-                                                        settings.labelstops,
-                                                    onToggle = {
-                                                        layerSettings
-                                                            .value =
-                                                            layerSettings
-                                                                .value
-                                                                .updateCategory(
-                                                                    selectedTab
-                                                                ) { cat
-                                                                    ->
-                                                                    cat.copy(
-                                                                        labelstops =
-                                                                            !cat.labelstops
-                                                                    )
-                                                                }
-                                                    }
-                                                )
-
-                                                LayerToggleButton(
-                                                    name =
-                                                        stringResource(
-                                                            R.string.layer_vehicles
-                                                        ),
-                                                    padding =
-                                                        0.dp,
-                                                    icon = {
-                                                        Image(
-                                                            painter =
-                                                                painterResource(
-                                                                    id =
-                                                                        R.drawable
-                                                                            .vehiclesicon
-                                                                ),
-                                                            contentDescription =
-                                                                stringResource(
-                                                                    R.string.layer_vehicles
-                                                                ),
-                                                            modifier =
-                                                                Modifier.height(
-                                                                    48.dp
-                                                                ),
-                                                            contentScale =
-                                                                ContentScale
-                                                                    .Fit
-                                                        )
-                                                    },
-                                                    isActive =
-                                                        settings.visiblerealtimedots,
-                                                    onToggle = {
-                                                        layerSettings
-                                                            .value =
-                                                            layerSettings
-                                                                .value
-                                                                .updateCategory(
-                                                                    selectedTab
-                                                                ) { cat
-                                                                    ->
-                                                                    cat.copy(
-                                                                        visiblerealtimedots =
-                                                                            !cat.visiblerealtimedots
-                                                                    )
-                                                                }
-                                                    }
-                                                )
-                                            }
+                                            LayerCategoryControls(
+                                                settings = settings,
+                                                onUpdate = { transform ->
+                                                    layerSettings.value = layerSettings.value
+                                                        .updateCategory(selectedTab, transform)
+                                                },
+                                                onEdit = { editMenu = it }
+                                            )
 
                                             Spacer(
                                                 modifier =
@@ -6013,7 +5712,7 @@ class MainActivity : ComponentActivity() {
                                     }
 
                                     // Content for "More" Tab
-                                    if (selectedTab == "more") {
+                                    if (currentEditMenu == null && selectedTab == "more") {
                                         Row(
                                             verticalAlignment =
                                                 Alignment

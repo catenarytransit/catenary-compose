@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Szerkesztés</string>
+    <string name="layer_edit_routes">Útvonalbeállítások</string>
+    <string name="layer_edit_stops">Megállóbeállítások</string>
+    <string name="layer_editor_back">Vissza a rétegekhez</string>
+    <string name="layer_show_route_labels">Útvonalcímkék megjelenítése</string>
+    <string name="layer_show_stop_names">Megállónevek megjelenítése</string>
+    <string name="layer_routes_min_zoom">Útvonalak minimális nagyítása: %1$.1f</string>
+    <string name="layer_reset_zoom">Visszaállítás</string>
+    <string name="layer_current_map_zoom">Aktuális térkép-nagyítás: %1$.1f</string>
+</resources>

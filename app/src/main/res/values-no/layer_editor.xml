@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Rediger</string>
+    <string name="layer_edit_routes">Ruteinnstillinger</string>
+    <string name="layer_edit_stops">Holdeplassinnstillinger</string>
+    <string name="layer_editor_back">Tilbake til lag</string>
+    <string name="layer_show_route_labels">Vis ruteetiketter</string>
+    <string name="layer_show_stop_names">Vis holdeplassnavn</string>
+    <string name="layer_routes_min_zoom">Min. zoom for ruter: %1$.1f</string>
+    <string name="layer_reset_zoom">Tilbakestill</string>
+    <string name="layer_current_map_zoom">Gjeldende kartzoom: %1$.1f</string>
+</resources>

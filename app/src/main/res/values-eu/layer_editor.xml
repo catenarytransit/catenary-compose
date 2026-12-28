@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Editatu</string>
+    <string name="layer_edit_routes">Editatu ibilbideen ezarpenak</string>
+    <string name="layer_edit_stops">Editatu geralekuen ezarpenak</string>
+    <string name="layer_editor_back">Itzuli geruzetara</string>
+    <string name="layer_show_route_labels">Erakutsi ibilbideen etiketak</string>
+    <string name="layer_show_stop_names">Erakutsi geralekuen izenak</string>
+    <string name="layer_routes_min_zoom">Ibilbideen gutxieneko zooma: %1$.1f</string>
+    <string name="layer_reset_zoom">Berrezarri</string>
+    <string name="layer_current_map_zoom">Maparen uneko zooma: %1$.1f</string>
+</resources>

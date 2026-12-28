@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Muokkaa</string>
+    <string name="layer_edit_routes">Reittiasetukset</string>
+    <string name="layer_edit_stops">Pysäkkiasetukset</string>
+    <string name="layer_editor_back">Takaisin tasoihin</string>
+    <string name="layer_show_route_labels">Näytä reittitunnukset</string>
+    <string name="layer_show_stop_names">Näytä pysäkkien nimet</string>
+    <string name="layer_routes_min_zoom">Reittien vähimmäiszoom: %1$.1f</string>
+    <string name="layer_reset_zoom">Palauta</string>
+    <string name="layer_current_map_zoom">Kartan nykyinen zoom: %1$.1f</string>
+</resources>

@@ -85,7 +85,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
                 14 to const(0.30f),
                 16 to const(0.30f),
             ),
-        minZoom = 5f,
+        minZoom = coach.effectiveRoutesMinZoom("coach"),
         visible = coach.shapes
     )
 
@@ -114,7 +114,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
                 14 to const(0.30f),
                 16 to const(0.30f),
             ),
-        minZoom = 8f,
+        minZoom = bus.effectiveRoutesMinZoom("bus"),
         visible = bus.shapes
     )
 
@@ -154,8 +154,8 @@ fun AddShapes(layerSettings: AllLayerSettings) {
         textHaloColor = colorBusLine,
         textHaloWidth = const(2.dp),
         textHaloBlur = const(0.dp),
-        minZoom = 14f,
-        visible = bus.labelshapes
+        minZoom = bus.effectiveBusLabelsMinZoom(),
+        visible = bus.routeLabelsVisible
     )
 
     // COACH (own source and own settings; off by default)
@@ -180,8 +180,8 @@ fun AddShapes(layerSettings: AllLayerSettings) {
         textHaloColor = colorBusLine,
         textHaloWidth = const(2.dp),
         textHaloBlur = const(0.dp),
-        minZoom = 7f,
-        visible = coach.labelshapes
+        minZoom = coach.effectiveRoutesMinZoom("coach"),
+        visible = coach.routeLabelsVisible
     )
 
     // Pull per-category settings
@@ -226,7 +226,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
                     ),
                 fallback = const(1f)
             ),
-        minZoom = 1f,
+        minZoom = otherSettings.effectiveRoutesMinZoom("other"),
         visible = otherSettings.shapes,
         // filter: ! (chateau=='schweiz' && stop_to_stop_generated==true)  && (route_type==6 ||
         // route_type!=4)
@@ -266,8 +266,8 @@ fun AddShapes(layerSettings: AllLayerSettings) {
         textHaloColor = colorLine,
         textHaloWidth = const(2.dp),
         textHaloBlur = const(1.dp),
-        minZoom = 7f,
-        visible = otherSettings.labelshapes,
+        minZoom = otherSettings.effectiveRoutesMinZoom("other"),
+        visible = otherSettings.routeLabelsVisible,
         // filter: !(schweiz && stop_to_stop_generated)
         filter =
             all(
@@ -305,7 +305,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
                 6 to const(0.6f),
                 7 to const(0.7f)
             ),
-        minZoom = 3.5f,
+        minZoom = otherSettings.effectiveRoutesMinZoom("other"),
         visible = otherSettings.shapes,
         filter = all(get("route_type").cast<NumberValue<Number>>().eq(const(4))),
         dasharray = const(listOf(2f, 3f))
@@ -343,7 +343,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
                 12 to const(2.3.dp),
             ),
         opacity = line_opacity_intercity,
-        minZoom = 3f,
+        minZoom = intercitySettings.effectiveRoutesMinZoom("intercityrail"),
         visible = intercitySettings.shapes,
         filter =
             all(
@@ -382,8 +382,8 @@ fun AddShapes(layerSettings: AllLayerSettings) {
         textHaloColor = colorLine,
         textHaloWidth = const(1.dp),
         textHaloBlur = const(1.dp),
-        minZoom = 6.5f,
-        visible = intercitySettings.labelshapes,
+        minZoom = intercitySettings.effectiveRoutesMinZoom("intercityrail"),
+        visible = intercitySettings.routeLabelsVisible,
         filter =
             all(
                 any(get("route_type").cast<NumberValue<Number>>().eq(const(2))),
@@ -413,7 +413,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
                 12 to const(2.2.dp),
             ),
         opacity = const(1f),
-        minZoom = 5f,
+        minZoom = localRailSettings.effectiveRoutesMinZoom("localrail"),
         visible = localRailSettings.shapes,
         filter =
             all(
@@ -460,8 +460,8 @@ fun AddShapes(layerSettings: AllLayerSettings) {
         textHaloColor = colorLine,
         textHaloWidth = const(1.dp),
         textHaloBlur = const(1.dp),
-        minZoom = 6f,
-        visible = localRailSettings.labelshapes,
+        minZoom = localRailSettings.effectiveRoutesMinZoom("localrail"),
+        visible = localRailSettings.routeLabelsVisible,
         filter =
             all(
                 any(
@@ -513,7 +513,7 @@ fun AddShapes(layerSettings: AllLayerSettings) {
                 14 to const(2.5.dp),
             ),
         opacity = const(1f),
-        minZoom = 5f,
+        minZoom = localRailSettings.effectiveRoutesMinZoom("localrail"),
         visible = localRailSettings.shapes,
         filter = tram_filter
     )
@@ -546,8 +546,8 @@ fun AddShapes(layerSettings: AllLayerSettings) {
         textHaloColor = colorLine,
         textHaloWidth = const(1.dp),
         textHaloBlur = const(1.dp),
-        minZoom = 7.5f,
-        visible = localRailSettings.labelshapes,
+        minZoom = localRailSettings.effectiveRoutesMinZoom("localrail"),
+        visible = localRailSettings.routeLabelsVisible,
         filter = tram_filter
     )
 }

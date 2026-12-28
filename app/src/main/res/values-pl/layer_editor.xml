@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Edytuj</string>
+    <string name="layer_edit_routes">Ustawienia tras</string>
+    <string name="layer_edit_stops">Ustawienia przystanków</string>
+    <string name="layer_editor_back">Wróć do warstw</string>
+    <string name="layer_show_route_labels">Pokaż etykiety tras</string>
+    <string name="layer_show_stop_names">Pokaż nazwy przystanków</string>
+    <string name="layer_routes_min_zoom">Min. powiększenie tras: %1$.1f</string>
+    <string name="layer_reset_zoom">Resetuj</string>
+    <string name="layer_current_map_zoom">Aktualne powiększenie mapy: %1$.1f</string>
+</resources>

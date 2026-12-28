@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Editează</string>
+    <string name="layer_edit_routes">Setări trasee</string>
+    <string name="layer_edit_stops">Setări stații</string>
+    <string name="layer_editor_back">Înapoi la straturi</string>
+    <string name="layer_show_route_labels">Afișează etichetele traseelor</string>
+    <string name="layer_show_stop_names">Afișează numele stațiilor</string>
+    <string name="layer_routes_min_zoom">Zoom minim pentru trasee: %1$.1f</string>
+    <string name="layer_reset_zoom">Resetează</string>
+    <string name="layer_current_map_zoom">Zoom actual al hărții: %1$.1f</string>
+</resources>

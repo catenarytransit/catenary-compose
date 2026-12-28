@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Bearbeiten</string>
+    <string name="layer_edit_routes">Routeneinstellungen</string>
+    <string name="layer_edit_stops">Haltestelleneinstellungen</string>
+    <string name="layer_editor_back">Zurück zu den Ebenen</string>
+    <string name="layer_show_route_labels">Routenbeschriftungen anzeigen</string>
+    <string name="layer_show_stop_names">Haltestellennamen anzeigen</string>
+    <string name="layer_routes_min_zoom">Min. Zoomstufe für Routen: %1$.1f</string>
+    <string name="layer_reset_zoom">Zurücksetzen</string>
+    <string name="layer_current_map_zoom">Aktuelle Kartenzoomstufe: %1$.1f</string>
+</resources>

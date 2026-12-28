@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Επεξεργασία</string>
+    <string name="layer_edit_routes">Ρυθμίσεις διαδρομών</string>
+    <string name="layer_edit_stops">Ρυθμίσεις στάσεων</string>
+    <string name="layer_editor_back">Πίσω στα επίπεδα</string>
+    <string name="layer_show_route_labels">Εμφάνιση ετικετών διαδρομών</string>
+    <string name="layer_show_stop_names">Εμφάνιση ονομάτων στάσεων</string>
+    <string name="layer_routes_min_zoom">Ελάχ. ζουμ διαδρομών: %1$.1f</string>
+    <string name="layer_reset_zoom">Επαναφορά</string>
+    <string name="layer_current_map_zoom">Τρέχον ζουμ χάρτη: %1$.1f</string>
+</resources>

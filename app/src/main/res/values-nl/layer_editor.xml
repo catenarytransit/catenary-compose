@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layer_edit">Bewerken</string>
+    <string name="layer_edit_routes">Route-instellingen</string>
+    <string name="layer_edit_stops">Halte-instellingen</string>
+    <string name="layer_editor_back">Terug naar lagen</string>
+    <string name="layer_show_route_labels">Routelabels tonen</string>
+    <string name="layer_show_stop_names">Haltenamen tonen</string>
+    <string name="layer_routes_min_zoom">Min. zoomniveau voor routes: %1$.1f</string>
+    <string name="layer_reset_zoom">Herstellen</string>
+    <string name="layer_current_map_zoom">Huidig zoomniveau van de kaart: %1$.1f</string>
+</resources>
