@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -153,9 +154,11 @@ private fun LayerGroupControl(
         val description = stringResource(editMenu.titleRes)
         OutlinedButton(
             onClick = { onEdit(editMenu) },
-            modifier = Modifier.semantics { contentDescription = description },
+            modifier = Modifier
+                .defaultMinSize(minHeight = 24.dp)
+                .semantics { contentDescription = description },
             shape = CircleShape,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
         ) {
             Text(
                 text = stringResource(R.string.layer_edit),
