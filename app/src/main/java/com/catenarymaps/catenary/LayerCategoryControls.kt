@@ -157,7 +157,10 @@ private fun LayerGroupControl(
             shape = CircleShape,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
         ) {
-            Text(stringResource(R.string.layer_edit))
+            Text(
+                text = stringResource(R.string.layer_edit),
+                style = MaterialTheme.typography.labelSmall
+            )
         }
     }
 }
