@@ -3,20 +3,24 @@ package com.catenarymaps.catenary
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -148,11 +152,18 @@ private fun LayerGroupControl(
             padding = 0.dp
         )
         val description = stringResource(editMenu.titleRes)
-        TextButton(
+        OutlinedButton(
             onClick = { onEdit(editMenu) },
-            modifier = Modifier.semantics { contentDescription = description }
+            modifier = Modifier
+                .defaultMinSize(minHeight = 24.dp)
+                .semantics { contentDescription = description },
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
         ) {
-            Text(stringResource(R.string.layer_edit))
+            Text(
+                text = stringResource(R.string.layer_edit),
+                style = MaterialTheme.typography.labelSmall
+            )
         }
     }
 }
