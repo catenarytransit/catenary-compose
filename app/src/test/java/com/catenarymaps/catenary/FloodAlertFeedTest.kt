@@ -58,15 +58,15 @@ class FloodAlertFeedTest {
     }
 
     @Test fun viewportUsesIntersectionAndZoom() {
-        assertTrue(floodViewportIntersectsConus(10.0, -119.0, 33.0, -117.0, 35.0))
-        assertFalse(floodViewportIntersectsConus(9.9, -119.0, 33.0, -117.0, 35.0))
-        assertFalse(floodViewportIntersectsConus(12.0, 2.0, 48.0, 3.0, 49.0))
-        assertFalse(floodViewportIntersectsConus(12.0, 139.0, 35.0, 140.0, 36.0))
-        assertFalse(floodViewportIntersectsConus(12.0, -150.0, 60.0, -149.0, 61.0))
-        assertFalse(floodViewportIntersectsConus(12.0, -158.0, 21.0, -157.0, 22.0))
-        assertTrue(floodViewportIntersectsConus(10.0, -126.0, 36.0, -124.0, 37.0))
-        assertTrue(floodViewportIntersectsConus(10.0, 241.0, 33.0, 243.0, 35.0))
-        assertFalse(floodViewportIntersectsConus(10.0, 179.0, 30.0, -179.0, 31.0))
+        assertTrue(floodViewportIntersectsConus(7.0, -119.0, 33.0, -117.0, 35.0))
+        assertFalse(floodViewportIntersectsConus(6.9, -119.0, 33.0, -117.0, 35.0))
+        assertFalse(floodViewportIntersectsConus(7.0, 2.0, 48.0, 3.0, 49.0))
+        assertFalse(floodViewportIntersectsConus(7.0, 139.0, 35.0, 140.0, 36.0))
+        assertFalse(floodViewportIntersectsConus(7.0, -150.0, 60.0, -149.0, 61.0))
+        assertFalse(floodViewportIntersectsConus(7.0, -158.0, 21.0, -157.0, 22.0))
+        assertTrue(floodViewportIntersectsConus(7.0, -126.0, 36.0, -124.0, 37.0))
+        assertTrue(floodViewportIntersectsConus(7.0, 241.0, 33.0, 243.0, 35.0))
+        assertFalse(floodViewportIntersectsConus(7.0, 179.0, 30.0, -179.0, 31.0))
     }
 
     @Test fun parserChecksCancellationWhileReadingFeatures() {
