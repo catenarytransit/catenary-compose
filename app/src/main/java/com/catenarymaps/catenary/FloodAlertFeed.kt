@@ -18,7 +18,7 @@ import org.maplibre.spatialk.geojson.Position
 import java.io.InputStream
 import java.time.Instant
 
-internal const val FLOOD_MIN_ZOOM = 10f
+internal const val FLOOD_MIN_ZOOM = 7f
 
 // Conservative bounding box for the contiguous 48 states (including coastal waters).
 // Use the actual visible bounds, not the camera center, and support wrapped maps.
